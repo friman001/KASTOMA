@@ -8,6 +8,9 @@ import argparse, os, sys, json, time, re, uuid, shutil, math, subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+# Script is also invoked directly from the TRX directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from prefix_policy import validate_engine_pattern, require_generation_enabled, validate_eth_output
 try:
     import sys as _sys
     _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -104,17 +107,12 @@ _BASE58_BAD = set('0OIl')
 _HEX_OK = set('0123456789abcdefABCDEF')
 
 def valid_pattern(coin: str, p: str) -> tuple[bool, str]:
-    """Pre-validate before launching oclvanitygen (saves time on obvious errors)."""
-    c = (coin or '').upper()
-    if c == 'ETH':
-        for ch in p:
-            if ch not in _HEX_OK:
-                return (False, f"ETH prefix must be hex only (0-9, a-f). Bad char: '{ch}'")
-        return (True, '')
-    for ch in p:
-        if ch in _BASE58_BAD:
-            return (False, f"Disallowed base58 char '{ch}' (not allowed: 0 O I l)")
-    return (True, '')
+    try:
+        validate_engine_pattern(coin, p)
+        require_generation_enabled(coin)
+    except ValueError as exc:
+        return False, str(exc)
+    return True, ''
 
 def run_job(job: dict) -> dict:
     """
@@ -134,6 +132,8 @@ def run_job(job: dict) -> dict:
     ok, reason = valid_pattern(coin, pattern)
     if not ok:
         return {'ok': False, 'error': f'Pattern invalid: {reason}'}
+    if case_ins:
+        return {'ok': False, 'error': 'Only exact-case patterns are supported'}
     if not Path(OCL_BIN).exists():
         return {'ok': False, 'error': f'[deployment value removed]{OCL_BIN}'}
     cmd = [OCL_BIN, '-C', coin, '-d', str(device), '-1', pattern]
@@ -180,11 +180,19 @@ def run_job(job: dict) -> dict:
             bad = next((x for x in lines if 'Invalid character' in x), '')
             return {'ok': False, 'error': bad.strip() or 'Invalid character in prefix'}
         return {'ok': False, 'error': 'No result captured'}
+    if coin == 'ETH':
+        try:
+            res['address'] = validate_eth_output(res['address'], pattern)
+        except ValueError:
+            return {'ok': False, 'error': 'ETH checksum or exact-prefix integrity failure'}
     hist = {'ts': now_iso(), 'jobid': jobid, 'coin': coin, 'pattern': pattern, 'device': device, 'difficulty': dif, 'rate_last': last_rate, 'eta50_guess': human_time(eta50(dif or 0, last_rate or 0.0)) if dif and last_rate else '—', 'elapsed_sec': round(elapsed, 3), 'address': res['address'], 'priv': res['priv'], 'ok': True}
     write_history(hist)
     return {'ok': True, 'elapsed': elapsed, 'difficulty': dif, 'rate_last': last_rate, 'address': res['address'], 'priv': res['priv'], 'out_dir': None, 'zip': None, 'zip_backend': 'in-bot'}
 
 def cmd_add(args):
+    ok, reason = valid_pattern(args.coin.upper(), args.pattern)
+    if not ok or args.insensitive:
+        raise ValueError(reason or 'Only exact-case patterns are supported')
     jobid = uuid.uuid4().hex[:10]
     job = {'id': jobid, 'coin': args.coin.upper(), 'pattern': args.pattern, 'device': args.device, 'case_insensitive': args.insensitive, 'note': args.note or ''}
     p = job_path(jobid)

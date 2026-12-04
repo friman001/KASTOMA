@@ -1,10 +1,13 @@
 import asyncio
 import os, re, sys, math, time, zipfile, tempfile, json
 from pathlib import Path
+from prefix_policy import (COINS, parse_input, validate_core, rules, suggestions,
+                           validate_engine_pattern, require_generation_enabled, validate_eth_output)
+from prefix_confirmation import issue, consume
 from datetime import datetime
 from telegram import Update, InputFile, ReplyKeyboardMarkup, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
-from telegram.error import BadRequest
+from telegram.error import Forbidden, BadRequest, NetworkError, TimedOut
 try:
     from vast_worker import run_btc_6char as _vast_btc_6, run_trx_6char_local as _vast_trx_6
     VAST_WORKER_OK = True
@@ -42,15 +45,12 @@ START_DEBOUNCE_SEC = 2.0
 CHANNEL_USERNAME = os.environ['KASTOMA_CHANNEL_USERNAME']
 ADMIN_IDS: set[int] = {int(x.strip()) for x in os.environ['KASTOMA_ADMIN_IDS'].split(',') if x.strip()}
 DAILY_LIMIT = 3
-COINS = {'BTC': {'first_char': '1', 'alphabet': 'b58', 'max_len': 5, 'case_insensitive': False}, 'TRX': {'first_char': 'T', 'alphabet': 'b58', 'max_len': 5, 'case_insensitive': False}, 'ETH': {'first_char': '0x', 'alphabet': 'hex', 'max_len': 6, 'case_insensitive': True}, 'LTC': {'first_char': 'L', 'alphabet': 'b58', 'max_len': 5, 'case_insensitive': False}, 'DOGE': {'first_char': 'D', 'alphabet': 'b58', 'max_len': 5, 'case_insensitive': False}}
-VALID_2ND_CHAR = {'LTC': set('KLMNPQRSTUVWXYZabcdefghi'), 'DOGE': set('56789ABCDEFGHJKLMNPQRSTU'), 'TRX': set('9ABCDEFGHJKLMNPQRSTUVWXYZ'), 'BTC': set('123456789ABCDEFGHJKLMNPQRSUVYZabdefghijkmnpqrstvwz')}
 
 def max_prefix_len(uid: int, coin: str) -> int:
     return COINS.get(coin, COINS['BTC'])['max_len']
 QUOTA_DB_PATH = Path(os.environ['KASTOMA_DATA_DIR']) / 'quota.json'
 BASE58_ALLOWED = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 HEX_ALLOWED = '0123456789abcdefABCDEF'
-BAD_MAP = {'0': '3', 'O': 'Q', 'I': 'J', 'l': 'L'}
 USER_STATE: dict[int, dict] = {}
 RUNNING: dict[int, asyncio.subprocess.Process] = {}
 QUOTA: dict[int, dict] = {}
@@ -148,7 +148,7 @@ async def _persist_loop():
 def get_coin(uid: int) -> str:
     return (USER_STATE.get(uid) or {}).get('coin', 'BTC')
 PREVIEW_TEXT = f'🚀 *KASTOMA Vanity Wallets — BTC · TRX · ETH · LTC · DOGE*\n\nBranded addresses with your word baked in:\n`1WHALE…` BTC · `TVEGAS…` TRX · `0xDEAD…` ETH · `Lcash…` LTC · `DABCD…` DOGE\n\nUp to *5* chars (base58) or *6* for ETH hex — *free*, no payment, no sign-up.\n\n⚠️ Experimental software. Generated private keys may remain on the server. Do not use for real funds. See security notes on GitHub.\n\n[KASTOMA on GitHub](https://github.com/friman001/KASTOMA)\n\n▶ Tap *Generate* → pick a coin → send your word → wait → set a password → get the ZIP (message deletion is attempted after 2 minutes).'
-INFO_TEXT = '✨ *Why vanity?*\n\n• *Memorable branding.* Your name right in the address:\n   BTC  → `1BANK…`, `1WHALE…`, `1shark…`\n   TRX  → `TUSDT…`, `TWHALE…`, `Tshark…`\n   ETH  → `0xBAD…`, `0xDEAD…`, `0xBEEF…`, `0xCAFE…`\n   LTC  → `Lcash…`, `LTCbr…`, `Lgold…`\n   DOGE → `DABCD…` (2nd char limited by base58check)\n• *Characters.* BTC/TRX/LTC/DOGE up to *5*; ETH up to *6* hex.\n• *Alphabets.* base58 excludes `0 O I l`. ETH uses hex only: `0-9 a-f`.\n• *Security warning.* Experimental — not for real funds. This code stores plaintext keys, may log ZIP passwords, and can send an unencrypted ZIP.\n'
+INFO_TEXT = '✨ *Why vanity?*\n\n• *Memorable branding.* Your name right in the address:\n   BTC  → `1BANK…`, `1WHALE…`, `1shark…`\n   TRX  → `TUSDT…`, `TWHALE…`, `Tshark…`\n   ETH  → `0xBAD…`, `0xDEAD…`, `0xBEEF…`, `0xCAFE…`\n   LTC  → `Lcash…`, `LTCbr…`, `Lgold…`\n   DOGE → `DABCD…` (2nd char limited by base58check)\n• *Characters.* BTC/TRX/LTC/DOGE up to *5*; ETH up to *6* hex.\n• *Alphabets.* base58 excludes `0 O I l`. ETH uses exact-case hex: `0-9 a-f A-F`; generation is currently blocked pending engine verification.\n• *Security warning.* Experimental — not for real funds. This code stores plaintext keys, may log ZIP passwords, and can send an unencrypted ZIP.\n'
 VANITY_EXAMPLES = {('BTC', 4): ['1BANK', '1MEGA', '1cash', '1DUKE'], ('BTC', 5): ['1BRAND', '1WHALE', '1shark', '1TRUMP'], ('TRX', 4): ['TUSDT', 'TBANK', 'TMega', 'TCASH'], ('TRX', 5): ['TWHALE', 'TVEGAS', 'Tshark', 'TCROWN'], ('ETH', 4): ['0xBAD', '0xDEAD', '0xFACE', '0xCAFE'], ('ETH', 5): ['0xDEAD1', '0xBEEF0', '0xCAFE5', '0xBABE9'], ('ETH', 6): ['0xDEAD00', '0xBEEF12', '0xFACE55', '0xCAFE88'], ('LTC', 4): ['Lcash', 'LTCbr', 'Lgold'], ('LTC', 5): ['Lcash1', 'LTCbr8', 'Lgold3'], ('DOGE', 4): ['DABCD', 'DGbr9', 'DHmoon'], ('DOGE', 5): ['DABCDe', 'DGbr99', 'DGcoin']}
 
 def vanity_examples(coin: str, mx: int, k: int=3) -> str:
@@ -156,18 +156,7 @@ def vanity_examples(coin: str, mx: int, k: int=3) -> str:
     return ', '.join((f'`{e}…`' for e in pool[:k]))
 
 def prompt_enter_word(uid: int, coin: str) -> str:
-    mx = max_prefix_len(uid, coin)
-    cfg = COINS.get(coin, COINS['BTC'])
-    if cfg['alphabet'] == 'hex':
-        rules = f'✍️ Send your ETH prefix — up to *{mx}* hex chars (allowed: `0-9 a-f`).\n\n'
-    else:
-        extra = ''
-        valid = VALID_2ND_CHAR.get(coin)
-        if valid and coin in ('LTC', 'DOGE'):
-            allowed = ''.join((c for c in BASE58_ALLOWED if c in valid))
-            extra = f'\n⚠️ The 1st letter of your word must be one of: `{allowed}`\n(bot auto-fixes case when possible, e.g. `rud` → `Rud` for LTC)'
-        rules = f'✍️ Send your word/logo — up to *{mx}* base58 chars (`0 O I l` are not allowed).{extra}\n\n'
-    return rules + f'👉 Like this: {vanity_examples(coin, mx)}'
+    return rules(coin)
 BUSY_BANNER_TTL = 8
 
 def busy_banner_text() -> str:
@@ -202,40 +191,6 @@ async def delete_safe(context: ContextTypes.DEFAULT_TYPE, chat_id: int, msg_id: 
     except Exception:
         pass
 
-def sanitize_to_base58(s: str) -> str:
-    cleaned = []
-    for ch in (s or '').strip():
-        if ch in BAD_MAP:
-            ch = BAD_MAP[ch]
-        if ch in BASE58_ALLOWED:
-            cleaned.append(ch)
-    return ''.join(cleaned)
-
-def sanitize_to_hex(s: str) -> str:
-    """Keep only [0-9 a-f], strip optional leading 0x. Lowercase for consistency."""
-    s = (s or '').strip()
-    if s.lower().startswith('0x'):
-        s = s[2:]
-    return ''.join((ch for ch in s.lower() if ch in HEX_ALLOWED))
-
-def autofix_second_char(coin: str, core: str) -> tuple[str, bool]:
-    """For LTC/DOGE/TRX, if the 1st char of `core` isn't valid as the 2nd address char,
-    try swapping its case. Returns (fixed_core, was_changed).
-    If still invalid even after case-swap — returns core unchanged (caller must warn)."""
-    valid = VALID_2ND_CHAR.get(coin)
-    if not valid or not core:
-        return (core, False)
-    c0 = core[0]
-    if c0 in valid:
-        return (core, False)
-    alt = c0.swapcase()
-    if alt in valid:
-        return (alt + core[1:], True)
-    return (core, False)
-
-def make_prefix_core(user_text: str) -> str:
-    t = sanitize_to_base58(user_text).lstrip('1')
-    return (t or 'KAS')[:MAX_PREFIX_LEN]
 _SI = {'': 1, 'k': 1000.0, 'K': 1000.0, 'M': 1000000.0, 'G': 1000000000.0, 'T': 1000000000000.0}
 _rate_re = re.compile('([0-9]+(?:\\.[0-9]+)?)\\s*([kMGTK]?)\\s*(?:keys?/s|key/s)', re.I)
 
@@ -595,9 +550,8 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.effective_user:
         return
     uid = update.effective_user.id
-    txt = (update.message.text or '').strip()
+    txt = update.message.text or ''
     st = USER_STATE.get(uid, {}) or {}
-    print(f"[on_text] uid={uid} txt={txt!r} phase={st.get('phase')!r} coin={st.get('coin')!r}", flush=True)
     if DELETE_USER_TEXT:
         _bg(delete_message_later(context, update.effective_chat.id, update.message.message_id, USER_TEXT_TTL))
     if txt == INFO_BTN:
@@ -618,81 +572,29 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if BUSY.get('active'):
         await send_busy_banner(update, context)
         return
-    allowed, _left = quota_check_and_inc(uid)
-    if not allowed:
-        status = f'⛔ Daily limit reached: *{DAILY_LIMIT}*/day.\n\nResets tomorrow — thanks for keeping it fair 🙏'
-        await upsert_status(update, context, status)
-        return
     coin = get_coin(uid)
-    cfg = COINS.get(coin, COINS['BTC'])
-    mx = max_prefix_len(uid, coin)
-    first = cfg['first_char']
-    if cfg['alphabet'] == 'hex':
-        core_raw = sanitize_to_hex(txt)
-        core = core_raw[:mx]
-        if not core:
-            pool = VANITY_EXAMPLES.get((coin, mx)) or VANITY_EXAMPLES.get((coin, 6)) or VANITY_EXAMPLES.get((coin, 5)) or VANITY_EXAMPLES.get((coin, 4)) or []
-            kb_rows = []
-            for ex in pool[:5]:
-                opt_core = ex[2:] if ex.lower().startswith('0x') else ex
-                kb_rows.append([InlineKeyboardButton(f'✅ {ex}', callback_data=f'confirm:{opt_core}')])
-            kb_rows.append([InlineKeyboardButton('✏️ Enter another word', callback_data='confirm:cancel')])
-            st['pending_coin'] = coin
-            USER_STATE[uid] = st
-            set_phase(uid, 'await_confirm')
-            await upsert_status(update, context, f'⚠️ `{txt}` has no hex characters.\nETH addresses use `0-9` and `a-f` only.\n\n💡 *Pick a ready-made ETH vanity:*', reply_markup=InlineKeyboardMarkup(kb_rows))
-            return
-    else:
-        core_raw = sanitize_to_base58(txt).lstrip(first)
-        core = (core_raw or '')[:mx]
-        if coin == 'TRX' and core:
-            core = core[:1].upper() + core[1:]
-        valid = VALID_2ND_CHAR.get(coin)
-        if valid and core and (core[0] not in valid):
-            tail = core[1:] or ''
-            options = []
-            alt = core[0].swapcase()
-            if alt in valid:
-                options.append(alt + tail)
-            preferred = ['T', 'L', 'D', 'S', 'R', 'M', 'K', 'C', 'B', 'A']
-            for ch in preferred:
-                if ch in valid and first + ch + tail not in {first + o for o in options}:
-                    options.append(ch + tail)
-                if len(options) >= 5:
-                    break
-            for ch in valid:
-                if len(options) >= 5:
-                    break
-                cand = ch + tail
-                if cand not in options:
-                    options.append(cand)
-            kb_rows = []
-            for opt in options[:5]:
-                lbl = first + opt
-                kb_rows.append([InlineKeyboardButton(f'✅ {lbl}', callback_data=f'confirm:{opt}')])
-            kb_rows.append([InlineKeyboardButton('✏️ Enter another word', callback_data='confirm:cancel')])
-            allowed_chars = ''.join((c for c in BASE58_ALLOWED if c in valid))
-            msg = f"⚠️ `{first}{core}` isn't possible for {coin}.\n(2nd char must be one of: `{allowed_chars}`)\n\n💡 *Pick one of these valid variants:*"
-            st['pending_coin'] = coin
-            USER_STATE[uid] = st
-            set_phase(uid, 'await_confirm')
-            await upsert_status(update, context, msg, reply_markup=InlineKeyboardMarkup(kb_rows))
-            return
-    print(f'[on_text] valid prefix path: coin={coin} core={core!r}', flush=True)
-    prefix_shown = first + core
-    user_input = txt.strip()
-    diff_note = ''
-    if cfg['alphabet'] == 'hex' and user_input.lower() != core:
-        diff_note = f'\n_(from `{user_input}` only hex characters kept: `{core}`)_'
-    elif cfg['alphabet'] == 'b58':
-        clean = sanitize_to_base58(user_input).lstrip(first)
-        if clean != core and clean[:mx] != core:
-            diff_note = f'\n_(cleaned: `{core}`)_'
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton('🚀 Generate', callback_data=f'confirm:{core}'), InlineKeyboardButton('✏️ Change', callback_data='confirm:cancel')]])
-    st['pending_coin'] = coin
+    try:
+        core = parse_input(coin, txt)
+        options = [core]
+        message = f'Exact {coin} prefix: `{COINS[coin]["first_char"]}{core}`.\nConfirm generation below. No characters will be changed.'
+    except ValueError as exc:
+        options = suggestions(coin, txt)
+        message = f'{exc}\n\n' + rules(coin)
+        message += '\n\nThese are replacement prefixes, not your original text. Select one to confirm generation, or re-enter.'
+    if not options:
+        st.pop('confirmation', None)
+        st['phase'] = 'gen_wait'
+        USER_STATE[uid] = st
+        await upsert_status(update, context, message)
+        return
+    tokens, cancel = issue(st, uid, update.effective_chat.id, coin, txt, options)
     USER_STATE[uid] = st
-    set_phase(uid, 'await_confirm')
-    await upsert_status(update, context, f'👀 Your {coin} prefix will be: `{prefix_shown}`{diff_note}\n\nGenerate?', reply_markup=kb)
+    rows = [[InlineKeyboardButton('Confirm ' + COINS[coin]['first_char'] + core, callback_data=token)]
+            for core, token in zip(options, tokens)]
+    rows.append([InlineKeyboardButton('Re-enter prefix', callback_data=cancel)])
+    if coin == 'ETH':
+        message += '\n\nETH generation is blocked pending engine provenance and exact EIP-55 verification. Confirmation will not queue or charge quota.'
+    await upsert_status(update, context, message, reply_markup=InlineKeyboardMarkup(rows))
 
 async def password_router(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.effective_user:
@@ -744,7 +646,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         coin = data.split(':', 1)[1]
         uid = q.from_user.id
         st = USER_STATE.setdefault(uid, {})
-        st['coin'] = coin if coin in COINS else 'BTC'
+        if coin not in COINS or st.get('phase') != 'coin_select' or BUSY.get('active'):
+            return
+        st.pop('confirmation', None)
+        st['coin'] = coin
         set_phase(uid, 'gen_wait')
         try:
             await delete_safe(context, q.message.chat.id, q.message.message_id)
@@ -755,27 +660,47 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         st['status_msg_id'] = m.message_id
         USER_STATE[uid] = st
         return
-    if data.startswith('confirm:'):
+    if data.startswith('pick:'):
         uid = q.from_user.id
         st = USER_STATE.setdefault(uid, {})
-        if st.get('phase') != 'await_confirm':
+        try:
+            selection = consume(st, uid, q.message.chat.id, data)
+        except ValueError:
+            return  # stale, forged, wrong-chat and repeated buttons cannot enqueue
+        if selection is None:
+            await upsert_status(update, context, prompt_enter_word(uid, st['coin']))
             return
-        arg = data.split(':', 1)[1]
-        if arg == 'cancel':
-            set_phase(uid, 'gen_wait')
-            await upsert_status(update, context, prompt_enter_word(uid, st.get('coin', 'BTC')))
+        coin, core = selection
+        try:
+            require_generation_enabled(coin)
+        except ValueError as exc:
+            st['phase'] = 'gen_wait'
+            await upsert_status(update, context, str(exc))
             return
-        coin = st.get('pending_coin') or st.get('coin') or 'BTC'
-        cfg = COINS.get(coin, COINS['BTC'])
-        core = arg
-        prefix_shown = cfg['first_char'] + core
-        st.update({'phase': 'generating', 'started_at': time.time(), 'n': len(core), 'rate': None})
-        USER_STATE[uid] = st
-        await upsert_status(update, context, f'🚀 Starting: `{prefix_shown}`\nWorking…')
-        if coin == 'BTC':
-            await run_vanity_and_reply(update, context, '1' + core)
-        else:
-            await run_oclv_and_reply(update, context, coin, core)
+        if BUSY.get('active'):
+            st['phase'] = 'gen_wait'
+            await send_busy_banner(update, context)
+            return
+        allowed, _left = quota_check_and_inc(uid)
+        if not allowed:
+            st['phase'] = 'gen_wait'
+            await upsert_status(update, context, f'Daily limit reached: {DAILY_LIMIT}/day. Re-enter tomorrow.')
+            return
+        # No await between single-use consumption, quota charge and reservation.
+        BUSY.update(active=True, owner=uid, kind='confirmed', started_at=time.time())
+        st.update(phase='generating', started_at=time.time(), n=len(core), rate=None)
+        try:
+            prefix_shown = COINS[coin]['first_char'] + core
+            await upsert_status(update, context, f'Starting: `{prefix_shown}`\nWorking…')
+            if coin == 'BTC':
+                await run_vanity_and_reply(update, context, prefix_shown)
+            else:
+                await run_oclv_and_reply(update, context, coin, core)
+        finally:
+            if st.get('phase') == 'generating':
+                st['phase'] = 'gen_wait'
+            if BUSY.get('owner') == uid:
+                BUSY.update(active=False, owner=None, kind='', started_at=0.0)
         return
 
 def eta(rate, n):
@@ -789,6 +714,7 @@ def eta(rate, n):
 async def run_vanity_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE, prefix: str):
     if not update.effective_user:
         return
+    validate_engine_pattern('BTC', prefix)
     uid = update.effective_user.id
     if uid in RUNNING and RUNNING[uid].returncode is None:
         await upsert_status(update, context, 'Another job is already running for you. Please wait.')
@@ -902,7 +828,9 @@ async def oclv_add_job(coin: str, core: str, device: int=0) -> tuple[str | None,
     """Universal queue-add for oclvanitygen++. coin ∈ {TRX, ETH, LTC, DOGE, ...}.
     Returns (jobid|None, raw_out, pattern_sent_to_oclv).
     pattern is first_char + core, EXCEPT for ETH where oclvanitygen expects the hex-prefix WITHOUT 0x."""
-    cfg = COINS.get(coin, COINS['TRX'])
+    validate_core(coin, core)
+    require_generation_enabled(coin)
+    cfg = COINS[coin]
     if cfg['alphabet'] == 'hex':
         pattern = core
     else:
@@ -997,7 +925,12 @@ async def run_oclv_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE,
     addr_raw = hist.get('address') or ''
     priv = hist.get('priv') or ''
     if coin == 'ETH':
-        addr = addr_raw if addr_raw.startswith('0x') else '0x' + addr_raw
+        try:
+            addr = validate_eth_output(addr_raw, core)
+        except ValueError:
+            set_phase(uid, 'gen_wait')
+            await upsert_status(update, context, 'ETH output rejected: checksum or exact prefix mismatch. No result or ZIP released.')
+            return
         priv_show = priv if priv.lower().startswith('0x') else '0x' + priv
     else:
         addr = addr_raw
@@ -1049,6 +982,8 @@ _COIN_LONG = {'BTC': 'Bitcoin', 'TRX': 'TRON', 'ETH': 'Ethereum', 'LTC': 'Liteco
 
 async def send_zip_with_keys(update: Update, context: ContextTypes.DEFAULT_TYPE, password: str, prefix: str, addr: str, wif: str | None, hexkey: str | None):
     coin = _coin_from_prefix(prefix)
+    if coin == 'ETH':
+        validate_eth_output(addr, validate_engine_pattern('ETH', prefix[2:]))
     core_name = (prefix or '').lstrip('0xX1TLD').upper() or 'KAS'
     zip_name = f'{coin}_{core_name}.zip'
     hexnorm = '0x' + hexkey if hexkey and (not str(hexkey).lower().startswith('0x')) else hexkey or ''
@@ -1106,72 +1041,8 @@ async def cleanup_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
 
 async def test6_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    /test6 KASTOM BTC  - test a 6-character BTC prefix (admin only)
-    /test6 KASTOM TRX  - test a 6-character TRX prefix (admin only)
-    """
-    if not update.effective_user:
-        return
-    uid = update.effective_user.id
-    if uid not in ADMIN_IDS:
-        await update.message.reply_text('⛔️ Admin only.')
-        return
-    try:
-        await context.bot.delete_message(update.effective_chat.id, update.message.message_id)
-    except Exception:
-        pass
-    args = context.args or []
-    if len(args) < 2:
-        await update.effective_chat.send_message('Usage: `/test6 <word> <BTC|TRX>`\nExample: `/test6 KASTOM BTC`', parse_mode='Markdown')
-        return
-    raw_word = args[0].strip()
-    coin = args[1].strip().upper()
-    if coin not in ('BTC', 'TRX'):
-        await update.effective_chat.send_message('Coin must be BTC or TRX.')
-        return
-    core = sanitize_to_base58(raw_word)
-    if coin == 'BTC':
-        core = core.lstrip('1')
-    else:
-        core = core.lstrip('T')
-        core = core[:1].upper() + core[1:] if core else core
-    core = core[:6]
-    if len(core) < 6:
-        await update.effective_chat.send_message(f'❗️ Need at least 6 base58 chars. Got `{core}` ({len(core)} chars).\nForbidden: 0 O I l → replaced to 3 Q J L.', parse_mode='Markdown')
-        return
-    status_msg = await update.effective_chat.send_message(f"🔧 *Admin test6*: `{('1' if coin == 'BTC' else 'T')}{core}` ({coin})\nStarting…", parse_mode='Markdown')
-
-    async def _progress(text: str):
-        try:
-            await status_msg.edit_text(f"🔧 *Admin test6*: `{('1' if coin == 'BTC' else 'T')}{core}` ({coin})\n{text}", parse_mode='Markdown')
-        except Exception:
-            pass
-    if not VAST_WORKER_OK:
-        await _progress('❌ vast_worker.py not found or import error.')
-        return
-    if coin == 'BTC':
-        prefix = '1' + core
-        result = await _vast_btc_6(prefix, progress_cb=_progress)
-        if not result['ok']:
-            await _progress(f"❌ Error: {result['error']}")
-            return
-        USER_STATE[uid] = USER_STATE.get(uid, {})
-        USER_STATE[uid].update({'phase': 'await_password', 'pending_result': {'prefix': prefix, 'addr': result['address'], 'wif': result.get('wif'), 'hex': result.get('hex')}})
-        await status_msg.edit_text(done_text(prefix, result['address'], SELF_DESTRUCT_SECONDS), parse_mode='Markdown')
-        USER_STATE[uid]['status_msg_id'] = status_msg.message_id
-        await start_selfdestruct(context, update.effective_chat.id, uid, status_msg.message_id, prefix, result['address'])
-    else:
-        result = await _vast_trx_6(core, progress_cb=_progress)
-        if not result['ok']:
-            await _progress(f"❌ Error: {result['error']}")
-            return
-        USER_STATE[uid] = USER_STATE.get(uid, {})
-        USER_STATE[uid].update({'phase': 'await_password', 'pending_result': {'prefix': 'T' + core, 'addr': result['address'], 'wif': None, 'hex': result.get('priv')}})
-        _prefix = 'T' + core
-        await status_msg.edit_text(done_text(_prefix, result['address'], SELF_DESTRUCT_SECONDS), parse_mode='Markdown')
-        USER_STATE[uid]['status_msg_id'] = status_msg.message_id
-        await start_selfdestruct(context, update.effective_chat.id, uid, status_msg.message_id, _prefix, result['address'])
-from telegram.error import Forbidden, BadRequest, NetworkError, TimedOut
+    # Legacy administrative path bypassed confirmation and silently changed input.
+    await update.effective_chat.send_message('Direct test generation is disabled. Use Generate and confirm a prefix within the displayed limit.')
 
 async def _global_error_handler(update, context):
     err = context.error
