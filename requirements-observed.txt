@@ -1,0 +1,11 @@
+# Observed installed closure, Python 3.11.9. Not a hash-locked or clean-install-tested release.
+python-telegram-bot==22.8
+pyzipper==0.4.0
+httpx==0.28.1
+pycryptodomex==3.24.1
+anyio==4.13.0
+certifi==2026.4.22
+httpcore==1.0.9
+idna==3.13
+typing_extensions==4.15.0
+h11==0.16.0

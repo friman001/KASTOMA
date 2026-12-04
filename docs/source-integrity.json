@@ -1,0 +1,159 @@
+{
+  "kastoma_vanity_wrapper.py": {
+    "sha256": "9c60d50c7ec1b2ca5feb5e43e0d41b61aaec1c0bcf960d2417d3b4c7030152bc",
+    "remote_ast_roundtrip_equal": true,
+    "transformations": [
+      {
+        "line": 26,
+        "assignment": "TELEGRAM_BOT_TOKEN",
+        "replacement": "os.environ['TELEGRAM_BOT_TOKEN']"
+      },
+      {
+        "line": 29,
+        "assignment": "VANITY_EXE",
+        "replacement": "Path(os.environ['KASTOMA_BTC_ENGINE_PATH'])"
+      },
+      {
+        "line": 33,
+        "assignment": "TRX_ROOT",
+        "replacement": "Path(os.environ['KASTOMA_TRX_ROOT'])"
+      },
+      {
+        "line": 35,
+        "assignment": "TRX_CONSOLE",
+        "replacement": "Path(os.environ['KASTOMA_TRX_CONSOLE_PATH'])"
+      },
+      {
+        "line": 50,
+        "assignment": "WELCOME_TG_FILE_ID",
+        "replacement": "os.environ.get('KASTOMA_WELCOME_TG_FILE_ID', '')"
+      },
+      {
+        "line": 51,
+        "assignment": "LOGO_LOCAL",
+        "replacement": "Path(os.environ['KASTOMA_LOGO_PATH'])"
+      },
+      {
+        "line": 68,
+        "assignment": "KEYS_ARCHIVE_TXT",
+        "replacement": "Path(os.environ['KASTOMA_DATA_DIR']) / 'generated_keys.txt'"
+      },
+      {
+        "line": 69,
+        "assignment": "STATE_SNAPSHOT_FILE",
+        "replacement": "Path(os.environ['KASTOMA_DATA_DIR']) / 'state_snapshot.json'"
+      },
+      {
+        "line": 71,
+        "assignment": "DONATE_BTC",
+        "replacement": "os.environ.get('KASTOMA_DONATE_BTC', '')"
+      },
+      {
+        "line": 75,
+        "assignment": "CHANNEL_USERNAME",
+        "replacement": "os.environ['KASTOMA_CHANNEL_USERNAME']"
+      },
+      {
+        "line": 78,
+        "assignment": "ADMIN_IDS",
+        "replacement": "{int(x.strip()) for x in os.environ['KASTOMA_ADMIN_IDS'].split(',') if x.strip()}"
+      },
+      {
+        "line": 107,
+        "assignment": "QUOTA_DB_PATH",
+        "replacement": "Path(os.environ['KASTOMA_DATA_DIR']) / 'quota.json'"
+      },
+      {
+        "line": 1125,
+        "kind": "duplicate deployment string removed"
+      }
+    ],
+    "local_change": "none"
+  },
+  "TRX/trx_vanity_console.py": {
+    "sha256": "c655d49b26414d265e21bc5e4e8b3fba536333960b401abe7d49fde58f8535b1",
+    "remote_ast_roundtrip_equal": true,
+    "transformations": [
+      {
+        "line": 25,
+        "assignment": "ROOT",
+        "replacement": "Path(os.environ['KASTOMA_TRX_ROOT'])"
+      },
+      {
+        "line": 35,
+        "assignment": "OCL_BIN",
+        "replacement": "os.environ['KASTOMA_TRX_ENGINE_PATH']"
+      },
+      {
+        "line": 82,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 147,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 270,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 310,
+        "kind": "duplicate deployment string removed"
+      }
+    ],
+    "local_change": "none"
+  },
+  "vast_worker.py": {
+    "sha256": "d0f8b5e0911b954a7602d22bfa7accbc4fee1291c36db2a45f18d5b755a7b4f9",
+    "remote_ast_roundtrip_equal": true,
+    "transformations": [
+      {
+        "line": 14,
+        "assignment": "VAST_SSH_KEY",
+        "replacement": "os.environ.get('KASTOMA_VAST_SSH_KEY_PATH', '')"
+      },
+      {
+        "line": 15,
+        "assignment": "VAST_CLI",
+        "replacement": "os.environ.get('KASTOMA_VAST_CLI', '')"
+      },
+      {
+        "line": 20,
+        "assignment": "BINS_DIR",
+        "replacement": "os.environ.get('KASTOMA_VAST_BINS_DIR', '')"
+      },
+      {
+        "line": 21,
+        "assignment": "INSTANCE_FILE",
+        "replacement": "os.environ.get('KASTOMA_VAST_INSTANCE_FILE', '')"
+      },
+      {
+        "line": 183,
+        "assignment": "TRX_ROOT",
+        "replacement": "Path(os.environ['KASTOMA_TRX_ROOT'])"
+      },
+      {
+        "line": 184,
+        "assignment": "TRX_CONSOLE",
+        "replacement": "Path(os.environ['KASTOMA_TRX_CONSOLE_PATH'])"
+      },
+      {
+        "line": 1,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 29,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 85,
+        "kind": "duplicate deployment string removed"
+      },
+      {
+        "line": 177,
+        "kind": "duplicate deployment string removed"
+      }
+    ],
+    "local_change": "cloud BTC early return only"
+  }
+}

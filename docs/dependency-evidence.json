@@ -1,0 +1,206 @@
+{
+  "python": "3.11.9",
+  "distributions": [
+    {
+      "name": "python-telegram-bot",
+      "version": "22.8",
+      "license": null,
+      "expression": "LGPL-3.0-only",
+      "requirements": [
+        "httpcore>=1.0.9; python_version >= '3.14'",
+        "httpx<0.29,>=0.27",
+        "aiolimiter<1.3,>=1.1; extra == 'all'",
+        "apscheduler<3.12.0,>=3.10.4; extra == 'all'",
+        "cachetools<8.0.0,>=7.0.0; extra == 'all'",
+        "cffi>=1.17.0rc1; (python_version > '3.12') and extra == 'all'",
+        "cryptography!=3.4,!=3.4.1,!=3.4.2,!=3.4.3,>=39.0.1; extra == 'all'",
+        "httpx[http2]; extra == 'all'",
+        "httpx[socks]; extra == 'all'",
+        "tornado~=6.5; extra == 'all'",
+        "cachetools<8.0.0,>=7.0.0; extra == 'callback-data'",
+        "aiolimiter<1.3,>=1.1; extra == 'ext'",
+        "apscheduler<3.12.0,>=3.10.4; extra == 'ext'",
+        "cachetools<8.0.0,>=7.0.0; extra == 'ext'",
+        "tornado~=6.5; extra == 'ext'",
+        "httpx[http2]; extra == 'http2'",
+        "apscheduler<3.12.0,>=3.10.4; extra == 'job-queue'",
+        "cffi>=1.17.0rc1; (python_version > '3.12') and extra == 'passport'",
+        "cryptography!=3.4,!=3.4.1,!=3.4.2,!=3.4.3,>=39.0.1; extra == 'passport'",
+        "aiolimiter<1.3,>=1.1; extra == 'rate-limiter'",
+        "httpx[socks]; extra == 'socks'",
+        "tornado~=6.5; extra == 'webhooks'"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE",
+          "sha256": "ad8f8603e843f8973885313e3da5e63e5d522d50c3a876875d4b96bbfb49e112"
+        },
+        {
+          "file": "LICENSE.dual",
+          "sha256": "79b96c01d2e6a6f4b1361f2578971e1150b053bacd8ad9c880cb3c5ff90811df"
+        },
+        {
+          "file": "LICENSE.lesser",
+          "sha256": "8e1c608ff068dae9f02ca7ed877d310f4877376f20b8458ab568152297031efc"
+        }
+      ]
+    },
+    {
+      "name": "pyzipper",
+      "version": "0.4.0",
+      "license": null,
+      "expression": "MIT",
+      "requirements": [
+        "pycryptodomex"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE",
+          "sha256": "a61b10433d33778e1fe918492991aa4111c2ab0f7370adeb083c4e079941338d"
+        },
+        {
+          "file": "LICENSE.python",
+          "sha256": "bff9147e9e26fee7201bca8cd46147713c4f5e10a73b87af160a43b118f62dce"
+        }
+      ]
+    },
+    {
+      "name": "pyminizip",
+      "installed": false,
+      "licenses": []
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "license": "BSD-3-Clause",
+      "expression": null,
+      "requirements": [
+        "anyio",
+        "certifi",
+        "httpcore==1.*",
+        "idna",
+        "brotli; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "click==8.*; extra == 'cli'",
+        "pygments==2.*; extra == 'cli'",
+        "rich<14,>=10; extra == 'cli'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "zstandard>=0.18.0; extra == 'zstd'"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE.md",
+          "sha256": "4ec59d544f12b5f539a3a716fd321ac58ccd8030b465221f2c880200cdf28d8d"
+        }
+      ]
+    },
+    {
+      "name": "pycryptodomex",
+      "version": "3.24.1",
+      "license": "BSD, Public Domain",
+      "expression": null,
+      "requirements": [],
+      "licenses": [
+        {
+          "file": "LICENSE.rst",
+          "sha256": "60b8958a9ef9b7ec512087b725555372175ed2b02b969f8725b8534fde48acdd"
+        }
+      ]
+    },
+    {
+      "name": "anyio",
+      "version": "4.13.0",
+      "license": null,
+      "expression": "MIT",
+      "requirements": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "typing_extensions>=4.5; python_version < \"3.13\"",
+        "trio>=0.32.0; extra == \"trio\""
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE",
+          "sha256": "5361ac9dc58f2ef5fd2e9b09c68297c17f04950909bbc8023bdb82eacf22c2b0"
+        }
+      ]
+    },
+    {
+      "name": "certifi",
+      "version": "2026.4.22",
+      "license": "MPL-2.0",
+      "expression": null,
+      "requirements": [],
+      "licenses": [
+        {
+          "file": "LICENSE",
+          "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7"
+        }
+      ]
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "license": null,
+      "expression": "BSD-3-Clause",
+      "requirements": [
+        "certifi",
+        "h11>=0.16",
+        "anyio<5.0,>=4.0; extra == 'asyncio'",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "trio<1.0,>=0.22.0; extra == 'trio'"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE.md",
+          "sha256": "fdcb59154c74cbaba16a11242f7740bea9f23d6feb5547917d8c5f94a80392a5"
+        }
+      ]
+    },
+    {
+      "name": "idna",
+      "version": "3.13",
+      "license": null,
+      "expression": "BSD-3-Clause",
+      "requirements": [
+        "ruff >= 0.6.2 ; extra == \"all\"",
+        "mypy >= 1.11.2 ; extra == \"all\"",
+        "pytest >= 8.3.2 ; extra == \"all\""
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE.md",
+          "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04"
+        }
+      ]
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.15.0",
+      "license": null,
+      "expression": "PSF-2.0",
+      "requirements": [],
+      "licenses": [
+        {
+          "file": "LICENSE",
+          "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+        }
+      ]
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "license": "MIT",
+      "expression": null,
+      "requirements": [],
+      "licenses": [
+        {
+          "file": "LICENSE.txt",
+          "sha256": "37db5bb85926db28a427a25867f10b1232003aea1be69ccb851138adb8e6f361"
+        }
+      ]
+    }
+  ]
+}
