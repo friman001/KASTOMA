@@ -21,6 +21,15 @@ The remote system was not changed during preparation. Inspection of the publicat
 
 `.env.example` lists the actual environment-variable names used by this sanitized copy; `.env` files are not loaded automatically. `.gitignore` is an additional safeguard, not a substitute for inspecting contents and history.
 
+## Credits
+
+KASTOMA builds on the vanity-address generation ideas and external engine code of other projects; it does not claim their cryptographic search implementations as its own.
+
+- **[VanitySearch by Jean-Luc Pons and contributors](https://github.com/JeanLucPons/VanitySearch)** supplies the referenced Bitcoin search engine. The observed Python wrapper launches a separately configured executable with `-gpu` (when enabled), `-stop`, and the requested prefix, then parses its output. Upstream's `LICENSE.txt` contains GNU GPL v3.
+- **[vanitygen++ by 10gic and contributors](https://github.com/10gic/vanitygen-plusplus)** documents the `oclvanitygen++` family of OpenCL vanity-address engines. KASTOMA's queue runner launches a separately configured executable with coin, device, and pattern arguments (`-C`, `-d`, `-1`, optionally `-i`) and parses results. Upstream's `LICENSE` contains GNU AGPL v3. The original interface instead linked [venomous0x/vanitygen-plusplus](https://github.com/venomous0x/vanitygen-plusplus); that URL returned HTTP 404 during this review and is retained here as a historical reference, not a verified source.
+
+The proven integration is a Telegram interface, subprocess orchestration, queue handling, and result delivery around external executables. This does **not** establish that the engines are unmodified, that KASTOMA is a fork, or which upstream commit produced the installed EXEs. No engine binary or engine source is supplied here; copied fragments and the exact binary provenance remain unresolved. Thanks to the upstream authors and contributors for their work. See [verified license sources, limitations, and obligations](docs/third-party.md#engine-credits-and-license-review) before any distribution or deployment.
+
 ## License
 
 The owner has not chosen a license for KASTOMA; the LICENSE file is intentionally absent. This document does not grant permission to redistribute third-party code. The owner's authorization for this publication is neither independent verification of authorship nor a license for further use. Third-party component licenses remain applicable; their evidence is documented in [docs/third-party.md](docs/third-party.md).

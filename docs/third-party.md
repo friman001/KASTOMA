@@ -29,3 +29,21 @@ No license has been assigned to the project's three modules: confirm authorship,
 ## Publication boundary
 
 Third-party libraries, their sources, and their binaries are not vendored here; the table and manifest preserve existing license evidence and notice hashes, but do not replace the licenses of packages supplied separately. No existing license file in staging was removed. The owner's publication authorization has been obtained; separate verification of fragment authorship remains incomplete. The original wrapper also references venomous0x/vanitygen-plusplus; the discrepancy with the possible upstream above underscores that the EXE's exact provenance is unverified.
+
+## Engine credits and license review
+
+Primary-source review on 2026-12-04, pinned to the upstream revisions inspected:
+
+| Referenced project | Verified upstream license text | Evidence boundary |
+| --- | --- | --- |
+| JeanLucPons/VanitySearch | [LICENSE.txt at c8d48ce5](https://github.com/JeanLucPons/VanitySearch/blob/c8d48ce5f03f5357c0e87cbdb3e1e93cd50af88b/LICENSE.txt): GNU GPL version 3 | Applies to the referenced upstream source; does not identify or license the installed EXE by itself |
+| 10gic/vanitygen-plusplus | [LICENSE at 302f493d](https://github.com/10gic/vanitygen-plusplus/blob/302f493dd106ff2d41fed2d9b65bc2ae28868414/LICENSE): GNU AGPL version 3 | A relevant upstream for the engine family, not a proven origin of this installation |
+| venomous0x/vanitygen-plusplus | Repository and GitHub API returned HTTP 404 | Its license, source revision, modifications, and relationship to the installed EXE could not be verified |
+
+Source inspection establishes subprocess integration, not source-level derivation: `run_vanity_and_reply` in `kastoma_vanity_wrapper.py` invokes the configured Bitcoin executable and parses its output; `TRX/trx_vanity_console.py` constructs an `oclvanitygen++` command for queued jobs. The wrapper's advertised currencies do not prove every engine/currency path has passed an end-to-end test. No evidence currently supports describing either engine as authored by KASTOMA or describing the project as a verified upstream fork. This acknowledgment credits the external generation ideas and engine implementations without asserting that particular upstream source fragments were copied into the Python modules.
+
+### Notices and outstanding compliance work
+
+Neither inspected license prescribes the removed promotional sentence or requires those two repository links in that exact welcome location. GPLv3 and AGPLv3 section 5(d) contain conditional requirements for Appropriate Legal Notices in interactive interfaces of covered modified works; applicability requires establishing what code is covered and how it is combined. AGPLv3 section 13 requires a modified version supporting remote interaction to prominently offer its Corresponding Source to remote users. A link to this sanitized wrapper is **not** proof that this obligation is satisfied for an unidentified or modified engine. Moving credits into this document is not a compliance determination or a substitute for any required in-app notice/source offer.
+
+Before distributing binaries or claiming a compliant release, identify each EXE's origin, exact source revision and modifications, preserve upstream copyright/license notices, and provide applicable license texts and Corresponding Source/offers as required. Verify whether interface notices and a remote source offer are needed, and add them if applicable. Existing source notices were not removed by this welcome/credits edit. No project license is selected here. The detailed installed-Python dependency notices above remain unchanged.
