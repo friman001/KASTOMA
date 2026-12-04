@@ -82,7 +82,7 @@ def set_phase(uid: int, phase: str):
 _PERSIST_KEYS = ('status_msg_id', 'welcome_msg_id', 'selfdestruct_msg_id')
 
 def save_state_snapshot():
-    """Сохраняем msg-ID каждого юзера на диск — чтобы после рестарта подчистить."""
+    """Persist each user's message IDs for cleanup after a restart."""
     try:
         snap = {}
         for uid, st in list(USER_STATE.items()):
@@ -113,7 +113,7 @@ def load_state_snapshot() -> dict:
         return {}
 
 async def cleanup_orphans_on_startup(application):
-    """Чистим висюки в чатах юзеров от прошлой жизни бота. Молча, best-effort."""
+    """Delete stale chat messages from previous bot sessions, silently and best-effort."""
     asyncio.create_task(_persist_loop())
     snap = load_state_snapshot()
     if not snap:
@@ -147,8 +147,8 @@ async def _persist_loop():
 
 def get_coin(uid: int) -> str:
     return (USER_STATE.get(uid) or {}).get('coin', 'BTC')
-PREVIEW_TEXT = f'🚀 *KASTOMA Vanity Wallets — BTC · TRX · ETH · LTC · DOGE*\n\nBranded addresses with your word baked in:\n`1WHALE…` BTC · `TVEGAS…` TRX · `0xDEAD…` ETH · `Lcash…` LTC · `DABCD…` DOGE\n\nUp to *5* chars (base58) or *6* for ETH hex — *free*, no payment, no sign-up.\n\n🔐 Generation is 100% local on our GPU. Keys are produced once and delivered to you inside a password-protected ZIP; the bot does not store keys.\n\n🧩 Open-source engines on GitHub: [VanitySearch]({VANITYSEARCH_GH}) • [oclvanitygen++]({TRX_ENGINE_GH}).\n\n▶ Tap *Generate* → pick a coin → send your word → wait → set a password → get the ZIP (auto-deletes in 2 minutes).'
-INFO_TEXT = '✨ *Why vanity?*\n\n• *Memorable branding.* Your name right in the address:\n   BTC  → `1BANK…`, `1WHALE…`, `1shark…`\n   TRX  → `TUSDT…`, `TWHALE…`, `Tshark…`\n   ETH  → `0xBAD…`, `0xDEAD…`, `0xBEEF…`, `0xCAFE…`\n   LTC  → `Lcash…`, `LTCbr…`, `Lgold…`\n   DOGE → `DABCD…` (2nd char limited by base58check)\n• *Characters.* BTC/TRX/LTC/DOGE up to *5*; ETH up to *6* hex.\n• *Alphabets.* base58 excludes `0 O I l`. ETH uses hex only: `0-9 a-f`.\n• *Security.* Keys are generated locally and delivered in a password-protected ZIP. We never store keys.\n'
+PREVIEW_TEXT = f'🚀 *KASTOMA Vanity Wallets — BTC · TRX · ETH · LTC · DOGE*\n\nBranded addresses with your word baked in:\n`1WHALE…` BTC · `TVEGAS…` TRX · `0xDEAD…` ETH · `Lcash…` LTC · `DABCD…` DOGE\n\nUp to *5* chars (base58) or *6* for ETH hex — *free*, no payment, no sign-up.\n\n⚠️ Experimental — not for real funds. The server sees and stores plaintext keys. ZIP encryption can fail and fall back to an unencrypted archive. This is not a secure release.\n\n🧩 Open-source engines on GitHub: [VanitySearch]({VANITYSEARCH_GH}) • [oclvanitygen++]({TRX_ENGINE_GH}).\n\n▶ Tap *Generate* → pick a coin → send your word → wait → set a password → get the ZIP (message deletion is attempted after 2 minutes).'
+INFO_TEXT = '✨ *Why vanity?*\n\n• *Memorable branding.* Your name right in the address:\n   BTC  → `1BANK…`, `1WHALE…`, `1shark…`\n   TRX  → `TUSDT…`, `TWHALE…`, `Tshark…`\n   ETH  → `0xBAD…`, `0xDEAD…`, `0xBEEF…`, `0xCAFE…`\n   LTC  → `Lcash…`, `LTCbr…`, `Lgold…`\n   DOGE → `DABCD…` (2nd char limited by base58check)\n• *Characters.* BTC/TRX/LTC/DOGE up to *5*; ETH up to *6* hex.\n• *Alphabets.* base58 excludes `0 O I l`. ETH uses hex only: `0-9 a-f`.\n• *Security warning.* Experimental — not for real funds. This code stores plaintext keys, may log ZIP passwords, and can send an unencrypted ZIP.\n'
 VANITY_EXAMPLES = {('BTC', 4): ['1BANK', '1MEGA', '1cash', '1DUKE'], ('BTC', 5): ['1BRAND', '1WHALE', '1shark', '1TRUMP'], ('TRX', 4): ['TUSDT', 'TBANK', 'TMega', 'TCASH'], ('TRX', 5): ['TWHALE', 'TVEGAS', 'Tshark', 'TCROWN'], ('ETH', 4): ['0xBAD', '0xDEAD', '0xFACE', '0xCAFE'], ('ETH', 5): ['0xDEAD1', '0xBEEF0', '0xCAFE5', '0xBABE9'], ('ETH', 6): ['0xDEAD00', '0xBEEF12', '0xFACE55', '0xCAFE88'], ('LTC', 4): ['Lcash', 'LTCbr', 'Lgold'], ('LTC', 5): ['Lcash1', 'LTCbr8', 'Lgold3'], ('DOGE', 4): ['DABCD', 'DGbr9', 'DHmoon'], ('DOGE', 5): ['DABCDe', 'DGbr99', 'DGcoin']}
 
 def vanity_examples(coin: str, mx: int, k: int=3) -> str:
@@ -336,7 +336,7 @@ def _wipe_addr_from_file(path, addr: str):
         pass
 
 def wipe_pending_key(uid: int):
-    """Сжигаем priv-данные: чистим pending_result в state и убираем запись с этим адресом из файлов."""
+    """Clear pending_result and remove matching address records from selected files; not secure erasure."""
     st = USER_STATE.get(uid, {})
     pdata = st.get('pending_result') or {}
     addr = (pdata.get('addr') or '').strip()
@@ -359,7 +359,7 @@ async def _release_busy_if_owner(context: ContextTypes.DEFAULT_TYPE, uid: int):
             pass
 
 async def start_selfdestruct(context: ContextTypes.DEFAULT_TYPE, chat_id: int, uid: int, msg_id: int, prefix: str, addr: str):
-    """Тикает обратный отсчёт на сообщении msg_id; по истечении удаляет его и стирает ключ."""
+    """Update the countdown; on expiry, delete the message and attempt key-record cleanup."""
     st = USER_STATE.get(uid, {})
     old = st.get('selfdestruct_task')
     if old and (not old.done()):
@@ -543,7 +543,7 @@ async def is_subscribed(uid: int, context: ContextTypes.DEFAULT_TYPE) -> bool:
         return False
 
 async def send_subscribe_wall(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Отправляет сообщение с требованием подписки на канал."""
+    """Send a message asking the user to subscribe to the channel."""
     if not update.effective_user:
         return
     uid = update.effective_user.id
@@ -947,7 +947,7 @@ def trx_append_found(prefix: str, addr: str, priv: str | None):
         print('[WARN] cannot write', TRX_FOUND_TXT, ':', e)
 
 async def run_oclv_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE, coin: str, core: str):
-    """Универсальный раннер для TRX/ETH/LTC/DOGE — всё через one TRX runner (oclvanitygen++)."""
+    """Route TRX/ETH/LTC/DOGE through the shared TRX queue runner (oclvanitygen++)."""
     if not update.effective_user:
         return
     uid = update.effective_user.id
@@ -1011,7 +1011,7 @@ async def run_oclv_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE,
         await start_selfdestruct(context, update.effective_chat.id, uid, _mid, pretty_prefix, addr)
 
 def create_password_zip_single(src_file: str, arcname: str, out_zip: str, password: str):
-    """Пробуем pyminizip, затем pyzipper (AES-256). Если оба не сработали - вернём ошибку."""
+    """Try pyminizip, then pyzipper (AES-256); return an error if both fail."""
     try:
         import pyminizip
         if os.path.exists(out_zip):
@@ -1060,7 +1060,7 @@ async def send_zip_with_keys(update: Update, context: ContextTypes.DEFAULT_TYPE,
         key_lines = f"Private key (HEX): {hexkey or ''}"
         if wif:
             key_lines += f'\nWIF: {wif}'
-    pretty_txt = f"{_COIN_LONG.get(coin, coin)} ({coin}) - vanity address\n-----------------------------------\nPrefix: {prefix}\nAddress: {addr}\n{key_lines}\n\n{_IMPORT_HINTS.get(coin, '')}\nRecommendations:\n- First send a small test transaction and make sure everything works.\n- Keep your private key offline (vault/password manager). Avoid clouds and chats.\n- Use vanity addresses for branding/donations; for savings use hardware wallets.\n\nSecurity:\n- The ZIP in Telegram is just a transport. Unzip, save keys.txt offline, then delete the chat message.\n\nWith love, KASTOMA\n"
+    pretty_txt = f"{_COIN_LONG.get(coin, coin)} ({coin}) - vanity address\n-----------------------------------\nPrefix: {prefix}\nAddress: {addr}\n{key_lines}\n\n{_IMPORT_HINTS.get(coin, '')}\nRecommendations:\n- Experimental output: do not send real funds to this address.\n- Keep your private key offline (vault/password manager). Avoid clouds and chats.\n- Do not use this experimental output for donations or savings.\n\nSecurity:\n- The ZIP in Telegram is just a transport. Unzip, save keys.txt offline, then delete the chat message.\n\nWith love, KASTOMA\n"
     txt_path = None
     zip_path = os.path.join(tempfile.gettempdir(), zip_name)
     try:
@@ -1073,12 +1073,12 @@ async def send_zip_with_keys(update: Update, context: ContextTypes.DEFAULT_TYPE,
             import zipfile as _zip
             with _zip.ZipFile(zip_path, 'w', compression=_zip.ZIP_DEFLATED) as z:
                 z.write(txt_path, arcname='keys.txt')
-            caption = '🔐 Your keys are inside the ZIP.'
+            caption = '⚠️ UNENCRYPTED ZIP: encryption failed. Experimental output only; do not use for real funds.'
             if err:
                 caption += f'\nEncryption error: {err}'
         else:
             caption = '🔐 Your keys are inside — open the ZIP with the password you set.'
-        caption += "\n\n⏳ This message auto-deletes in 2 minutes.\n🚫 We don't keep your keys — save them now, then they're gone."
+        caption += "\n\n⏳ Message deletion is attempted after 2 minutes.\n⚠️ The server stores plaintext keys. Deleting this message does not securely erase them. Not for real funds."
         with open(zip_path, 'rb') as fh:
             msg = await update.effective_chat.send_document(InputFile(fh, filename=zip_name), caption=caption, reply_markup=REPLY_KB)
         try:
@@ -1107,8 +1107,8 @@ async def cleanup_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def test6_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    /test6 KASTOM BTC  - тест 6-символьного BTC (только admin)
-    /test6 KASTOM TRX  - тест 6-символьного TRX (только admin)
+    /test6 KASTOM BTC  - test a 6-character BTC prefix (admin only)
+    /test6 KASTOM TRX  - test a 6-character TRX prefix (admin only)
     """
     if not update.effective_user:
         return

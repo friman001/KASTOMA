@@ -1,31 +1,31 @@
-# Версии и лицензии фактически установленного окружения
+# Versions and licenses in the observed installed environment
 
-2026-12-04 прочитаны importlib.metadata и **license-файлы установленных dist-info**, не upstream master. Интерпретатор Python 3.11.9. Проверялись непосредственные зависимости кода и активное базовое транзитивное замыкание для этого Python; runtime-import tracing не выполнялся. Хеши license-файлов, точные metadata requirements и версии: [dependency-evidence.json](dependency-evidence.json). Это не доказательство происхождения wheel или отсутствия локальных модификаций.
+On 2026-12-04, importlib.metadata and **license files in the installed dist-info directories** were inspected, not upstream master. The interpreter was Python 3.11.9. The review covered the code's direct dependencies and their active base transitive closure for that Python version; runtime import tracing was not performed. License-file hashes, exact metadata requirements, and versions are recorded in [dependency-evidence.json](dependency-evidence.json). This does not establish wheel provenance or the absence of local modifications.
 
-| Пакет | Версия | Лицензионное свидетельство установленной версии |
+| Package | Version | License evidence for the installed version |
 | --- | --- | --- |
-| python-telegram-bot | 22.8 | Metadata LGPL-3.0-only; LICENSE.lesser — LGPL v3; LICENSE — GPL v3, включённый LGPL; LICENSE.dual прямо допускает выбор GPLv3/LGPLv3. Наличие GPL-текста не отменяет LGPL metadata |
-| pyzipper | 0.4.0 | MIT, плюс LICENSE.python для заимствованного Python zipfile (содержит исторические Python notices) |
-| pycryptodomex | 3.24.1 | LICENSE.rst: public-domain PyCrypto code и BSD-2-Clause contributions |
+| python-telegram-bot | 22.8 | Metadata: LGPL-3.0-only; LICENSE.lesser: LGPL v3; LICENSE: GPL v3, incorporated by the LGPL; LICENSE.dual explicitly permits choosing GPLv3/LGPLv3. The presence of GPL text does not override the LGPL metadata |
+| pyzipper | 0.4.0 | MIT, plus LICENSE.python for code borrowed from Python zipfile (includes historical Python notices) |
+| pycryptodomex | 3.24.1 | LICENSE.rst: public-domain PyCrypto code and BSD-2-Clause contributions |
 | httpx | 0.28.1 | BSD-3-Clause |
 | httpcore | 1.0.9 | BSD-3-Clause |
 | anyio | 4.13.0 | MIT |
-| certifi | 2026.4.22 | MPL-2.0, notice модифицированного Mozilla CA bundle |
+| certifi | 2026.4.22 | MPL-2.0, notice for the modified Mozilla CA bundle |
 | idna | 3.13 | BSD-3-Clause |
-| typing_extensions | 4.15.0 | PSF-2.0, приложенные Python notices |
+| typing_extensions | 4.15.0 | PSF-2.0, bundled Python notices |
 | h11 | 0.16.0 | MIT |
 
-`pyminizip` **не установлен** в проверенном окружении: точной установленной версии не существует. Импорт в функции ZIP защищён try/except с fallback на pyzipper. Поэтому пакет не включён в observed requirements; classifier PyPI не используется как лицензия выдуманной установленной версии.
+`pyminizip` is **not installed** in the inspected environment: there is no exact installed version to report. Its import inside the ZIP function is guarded by try/except with a fallback to pyzipper. It is therefore excluded from observed requirements; a PyPI classifier is not used as license evidence for an invented installed version.
 
-## Не поставляемые компоненты
+## Components not supplied
 
-- VanitySearch.exe: точный релиз, сборка, модификации и происхождение не установлены. Возможный upstream JeanLucPons/VanitySearch использует GPL v3; это **не аттестация имеющегося EXE**.
-- oclvanitygen++.exe: те же ограничения; возможный upstream 10gic/vanitygen-plusplus использует AGPL v3.
-- Облачный бинарник, медиа, credentials, данные и бинарные пакеты не копировались.
-- Python runtime не распространяется этой папкой; наблюдаемая версия не означает воспроизводимую среду.
+- VanitySearch.exe: the exact release, build, modifications, and provenance have not been established. A possible upstream, JeanLucPons/VanitySearch, uses GPL v3; this is **not an attestation of the existing EXE**.
+- oclvanitygen++.exe: the same limitations apply; a possible upstream, 10gic/vanitygen-plusplus, uses AGPL v3.
+- The cloud binary, media, credentials, data, and binary packages were not copied.
+- This directory does not distribute the Python runtime; the observed version does not establish a reproducible environment.
 
-Лицензия собственных трёх модулей не назначена: подтвердить авторство, сторонние фрагменты и право публикации у владельца. Для выпуска нужны проверенные wheel/sdist hashes и provenance, clean-install, оценка GPL/AGPL/LGPL обязательств, соответствующие исходники и notices при распространении. Наличие отдельных процессов не является юридическим заключением о совместимости лицензий.
+No license has been assigned to the project's three modules: confirm authorship, third-party fragments, and publication rights with the owner. A release requires verified wheel/sdist hashes and provenance, a clean installation, assessment of GPL/AGPL/LGPL obligations, and corresponding source and notices where required for distribution. Separate processes do not constitute a legal opinion on license compatibility.
 
-## Граница публикации
+## Publication boundary
 
-Сторонние библиотеки, их исходники и бинарники здесь не vendored; таблица и manifest сохраняют имеющиеся лицензионные сведения и хеши notices, но не заменяют сами лицензии поставляемых отдельно пакетов. Ни один имеющийся license-файл в staging не удалялся. Разрешение владельца на публикацию получено; отдельная проверка авторства фрагментов остаётся незавершённой. Исходный wrapper также ссылается на venomous0x/vanitygen-plusplus; расхождение с возможным upstream выше подчёркивает, что точное происхождение EXE не установлено.
+Third-party libraries, their sources, and their binaries are not vendored here; the table and manifest preserve existing license evidence and notice hashes, but do not replace the licenses of packages supplied separately. No existing license file in staging was removed. The owner's publication authorization has been obtained; separate verification of fragment authorship remains incomplete. The original wrapper also references venomous0x/vanitygen-plusplus; the discrepancy with the possible upstream above underscores that the EXE's exact provenance is unverified.

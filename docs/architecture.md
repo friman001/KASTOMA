@@ -1,28 +1,28 @@
-# Архитектура существующего проекта
+# Architecture of the existing project
 
-## Подтверждённые компоненты
+## Confirmed components
 
-- `kastoma_vanity_wrapper.py`: асинхронный Telegram-интерфейс на python-telegram-bot, квоты и состояние, обращения к генераторам. В импортах есть `vast_worker`, `pyzipper` и `pyminizip`; наличие импорта само по себе не доказывает обязательность или достижимость ветки.
-- `TRX/trx_vanity_console.py`: отдельный runner файловой очереди `jobs/done`, обработка результатов и запуск внешнего процесса через subprocess.
-- `VanitySearch.exe`: внешний BTC-генератор по предыдущей проверке.
-- `oclvanitygen++.exe`: внешний движок, использованный для TRX в предыдущем изолированном тесте.
-- `vast_worker.py`: вспомогательный модуль облачного GPU; выполнение, аренда и интеграция не проверены и облачный entry point в staging принудительно отключён; сам модуль включён для обзора.
-- Windows Task Scheduler и BAT-watchdogs: запуск процессов и проверка наличия процесса. Это не мониторинг доступности пользовательского сервиса.
+- `kastoma_vanity_wrapper.py`: an asynchronous Telegram interface using python-telegram-bot, quotas and state, and generator calls. Imports include `vast_worker`, `pyzipper`, and `pyminizip`; an import alone does not establish that a path is required or reachable.
+- `TRX/trx_vanity_console.py`: a separate runner for the `jobs/done` file queue, result processing, and external-process execution through subprocess.
+- `VanitySearch.exe`: an external BTC generator identified in an earlier inspection.
+- `oclvanitygen++.exe`: an external engine used for TRX in an earlier isolated test.
+- `vast_worker.py`: a cloud-GPU helper module; execution, rental, and integration are unverified, and the cloud entry point is forcibly disabled in staging. The module itself is included for review.
+- Windows Task Scheduler and BAT watchdogs: process startup and process-presence checks. These are not user-facing service-availability monitoring.
 
-Предполагаемый пользовательский путь: Telegram → обработчик → генерация (для TRX через файловую очередь) → обработка результата → выдача. Полная цепочка не проверена; точная схема состояния и протокол очереди требуют отдельного обзора исходников.
+The intended user journey is Telegram → handler → generation (via a file queue for TRX) → result processing → delivery. The complete chain has not been verified; the exact state model and queue protocol require a separate source review.
 
-## Границы доверия
+## Trust boundaries
 
-Telegram-ввод, локальная очередь, внешние процессы и выдача приватного материала — отдельные границы безопасности. Генератор и сервис могут иметь доступ к полному приватному ключу; это существенный риск доверия. Нельзя обещать некастодиальность или безопасность хранения без изменения модели и независимой проверки.
+Telegram input, the local queue, external processes, and private-material delivery are separate security boundaries. The generator and service may have access to the complete private key; this is a significant trust risk. Non-custodial operation or secure storage must not be promised without changing the model and obtaining independent verification.
 
-Ключи, результаты заданий, история и архивы не являются исходным кодом. В публичный репозиторий им попадать нельзя, включая тестовые ключи. Реальные идентификаторы пользователей, адреса инфраструктуры и локальные пути также не публикуются.
+Keys, job results, history, and archives are not source code. They must never enter the public repository, including test keys. Real user identifiers, infrastructure addresses, and local paths are also excluded from publication.
 
-## Что уже известно о качестве
+## Existing quality evidence
 
-Предыдущий BTC CLI smoke-тест включал независимое соответствие ключа адресу; TRX — только checksum адреса и формат ключа. Эти тесты не повторялись в рамках подготовки репозитория и не доказывают работу Telegram, платежей, выдачи или нагрузки. ETH/LTC/DOGE не заявляются как подтверждённые интеграции.
+An earlier BTC CLI smoke test included an independent key-to-address correspondence check; the TRX test checked only the address checksum and key format. These tests were not repeated during repository preparation and do not establish that Telegram, payments, delivery, or load handling work. ETH/LTC/DOGE are not claimed as confirmed integrations.
 
-В watchdog остаются риски: ошибка запроса процессов трактуется как отсутствие, поиск по подстроке недостаточно точен, результат запроса перезапуска не проверяется. Здесь исправления работающей системы не выполнялись.
+The watchdog retains risks: process-query failures are treated as absence, substring matching is insufficiently precise, and restart-request results are not checked. No fixes to the running system were made here.
 
-## Риски, видимые в перенесённом коде
+## Risks visible in the transferred code
 
-SAVE_ALL_TO_TXT=True сохраняет приватный материал; history.jsonl также содержит ключи. Тексты интерфейса о «bot does not store keys» противоречат этому и не являются гарантией. Исправление продукта требует отдельной задачи. Облачный helper содержит закрытую ранним return ветку SSH с StrictHostKeyChecking=no и потенциальным выводом ключей при ошибке; не включать её без переработки. Дополнительно обнаружены незашифрованный ZIP fallback, журналирование входного текста (включая риск пароля) и неуникальное имя временного ZIP; см. SECURITY.md. Это перенос существующего кода, не исправление всех уязвимостей.
+`SAVE_ALL_TO_TXT=True` saves private material; `history.jsonl` also contains keys. The original “bot does not store keys” interface text contradicted this behavior. This English revision replaces misleading claims with experimental-status, no-real-funds, and plaintext-risk warnings; it does not remediate storage. The cloud helper contains an SSH path blocked by an early return, with `StrictHostKeyChecking=no` and potential key output on error; do not enable it without redesign. An unencrypted ZIP fallback, incoming-text logging (including a password risk), and non-unique temporary ZIP filenames were also identified; see [SECURITY.md](../SECURITY.md). This is a transfer of existing code, not a fix for all vulnerabilities.

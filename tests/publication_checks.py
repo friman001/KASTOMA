@@ -14,6 +14,7 @@ ALLOWLIST = {
     'docs/architecture.md', 'docs/setup.md', 'docs/roadmap.md',
     'docs/third-party.md', 'docs/publication.md', 'docs/verification.md',
     'docs/source-integrity.json', 'docs/dependency-evidence.json',
+    'docs/key-security-plan.md',
 }
 files = set()
 for p in ROOT.rglob('*'):
@@ -46,6 +47,7 @@ for row in deps['distributions']:
     digests.update(item['sha256'] for item in row['licenses'])
 for rel in sorted(files):
     text = (ROOT / rel).read_bytes().decode('utf-8')
+    assert not re.search(r'[\u0400-\u04ff]', text), f'Untranslated Cyrillic: {rel}'
     assert all(ord(c) >= 32 or c in '\n\r\t' for c in text), f'Binary/control bytes: {rel}'
     if rel.endswith('.py'):
         ast.parse(text, filename=rel)

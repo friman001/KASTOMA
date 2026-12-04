@@ -1,6 +1,6 @@
 {
   "kastoma_vanity_wrapper.py": {
-    "sha256": "9c60d50c7ec1b2ca5feb5e43e0d41b61aaec1c0bcf960d2417d3b4c7030152bc",
+    "sha256": "71de050c266ee0c6104f312ab94ecd9b970ce0706f212ec1cf89e72a234611d7",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -68,10 +68,11 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "none"
+    "local_change": "English docstrings and explicit experimental/plaintext-risk UI warnings",
+    "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   },
   "TRX/trx_vanity_console.py": {
-    "sha256": "c655d49b26414d265e21bc5e4e8b3fba536333960b401abe7d49fde58f8535b1",
+    "sha256": "0e83a8d793aa1d0f7c87ec63952691532baab2e587d91dcbf010c19de89c41e3",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -101,10 +102,11 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "none"
+    "local_change": "English module docstring",
+    "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   },
   "vast_worker.py": {
-    "sha256": "d0f8b5e0911b954a7602d22bfa7accbc4fee1291c36db2a45f18d5b755a7b4f9",
+    "sha256": "00c074b3959efb064a6cc623b1f8bf20df4858fcc92faa094872e0b3fa19e00c",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -154,6 +156,7 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "cloud BTC early return only"
+    "local_change": "cloud BTC early return; English docstrings",
+    "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   }
 }

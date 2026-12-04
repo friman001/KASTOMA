@@ -1,31 +1,31 @@
-# Конфигурация очищенной копии
+# Configuration of the sanitized copy
 
-Исходники включены; это ещё не проверенный дистрибутив. Модули приложения при подготовке не запускались и не импортировались; выполнялись только автономные статические проверки из tests/. Python 3.11.9 наблюдался на исходном хосте. `requirements-observed.txt` фиксирует версии установленного dependency closure, но не является проверенным lock с хешами артефактов. Установка в чистом окружении не проверена.
+Source code is included; this is not yet a verified distribution. Application modules were neither executed nor imported during preparation; only standalone static checks in `tests/` were run. Python 3.11.9 was observed on the source host. `requirements-observed.txt` records versions of the installed dependency closure, but is not a verified lockfile with artifact hashes. Installation in a clean environment has not been tested.
 
-## Реальные env
+## Actual environment variables
 
-Значения берутся из окружения процесса, загрузчика `.env` нет. `.env.example` — пустой перечень действительно читаемых имён. `os.environ[...]` выдаёт KeyError при отсутствии переменной; полноценной проверки пустых значений/прав/путей пока нет.
+Values are read from the process environment; there is no `.env` loader. `.env.example` is an empty template listing the names actually read by the code. `os.environ[...]` raises KeyError when a variable is missing; comprehensive validation of empty values, permissions, and paths is not yet implemented.
 
-| Имя | Назначение |
+| Name | Purpose |
 | --- | --- |
-| TELEGRAM_BOT_TOKEN | Токен отдельного тестового бота; рабочий токен не переносить |
-| KASTOMA_ADMIN_IDS | Числовые Telegram ID администраторов через запятую; пустое значение даёт пустой набор |
-| KASTOMA_CHANNEL_USERNAME | Канал проверки подписки, например @your_test_channel |
-| KASTOMA_BTC_ENGINE_PATH | Полный путь к отдельно проверенному BTC-движку |
-| KASTOMA_TRX_ENGINE_PATH | Полный путь к отдельно проверенному TRX-движку, читается runner |
-| KASTOMA_TRX_ROOT | Общая внешняя папка данных runner и wrapper: jobs, done, tmp, history.jsonl, trx_found_keys.txt |
-| KASTOMA_TRX_CONSOLE_PATH | Полный путь к этой копии TRX/trx_vanity_console.py; отделён от папки данных |
-| KASTOMA_DATA_DIR | Существующая внешняя папка wrapper: generated_keys.txt, state_snapshot.json, quota.json; права доступа настроить отдельно |
-| KASTOMA_LOGO_PATH | Путь к локальному изображению, файл не поставляется |
-| KASTOMA_WELCOME_TG_FILE_ID | Необязательно, пусто по умолчанию; welcome video сейчас выключено |
-| KASTOMA_DONATE_BTC | Необязательно, пусто по умолчанию; адрес пожертвования не поставляется |
+| TELEGRAM_BOT_TOKEN | Token for a separate test bot; do not copy the production token |
+| KASTOMA_ADMIN_IDS | Comma-separated numeric Telegram administrator IDs; an empty value produces an empty set |
+| KASTOMA_CHANNEL_USERNAME | Channel used for subscription checks, for example @your_test_channel |
+| KASTOMA_BTC_ENGINE_PATH | Absolute path to a separately verified BTC engine |
+| KASTOMA_TRX_ENGINE_PATH | Absolute path to a separately verified TRX engine, read by the runner |
+| KASTOMA_TRX_ROOT | Shared external data directory for the runner and wrapper: jobs, done, tmp, history.jsonl, trx_found_keys.txt |
+| KASTOMA_TRX_CONSOLE_PATH | Absolute path to this copy of TRX/trx_vanity_console.py; separate from the data directory |
+| KASTOMA_DATA_DIR | Existing external wrapper directory: generated_keys.txt, state_snapshot.json, quota.json; configure access permissions separately |
+| KASTOMA_LOGO_PATH | Path to a local image; the file is not supplied |
+| KASTOMA_WELCOME_TG_FILE_ID | Optional, empty by default; the welcome video is currently disabled |
+| KASTOMA_DONATE_BTC | Optional, empty by default; no donation address is supplied |
 
-`KASTOMA_VAST_SSH_KEY_PATH`, `KASTOMA_VAST_CLI`, `KASTOMA_VAST_BINS_DIR`, `KASTOMA_VAST_INSTANCE_FILE` сохранены как необязательные интерфейсы существующего модуля; по умолчанию пусты. Облачный BTC entry point в staging возвращает отказ до чтения instance-файла и SSH. **Не заполнять их для этого этапа.** TRX-ветка этого модуля использует общий TRX root и путь console.
+`KASTOMA_VAST_SSH_KEY_PATH`, `KASTOMA_VAST_CLI`, `KASTOMA_VAST_BINS_DIR`, and `KASTOMA_VAST_INSTANCE_FILE` are retained as optional interfaces of the existing module; they default to empty. The cloud BTC entry point in staging rejects execution before reading the instance file or using SSH. **Do not populate these variables at this stage.** This module's TRX path uses the shared TRX root and console path.
 
-## Перед изолированным запуском
+## Before an isolated run
 
-Проверить происхождение и лицензии движков (EXE не включены), зависимости в чистом окружении, права папок, отдельного тестового бота/канал и отсутствие доступа к рабочим данным. Runner создаёт папки уже при импорте, wrapper читает state; поэтому даже импорт здесь не использован как тест. Ротация ранее раскрытых credentials остаётся внешним незакрытым пунктом.
+Verify engine provenance and licenses (EXE files are not included), dependencies in a clean environment, directory permissions, a separate test bot/channel, and isolation from production data. The runner creates directories at import time, and the wrapper reads state; even importing them was therefore not used as a test here. Rotation of previously exposed credentials remains an unresolved external action.
 
-Pyminizip импортируется внутри try при создании ZIP и отсутствует в наблюдаемом окружении; код переходит к pyzipper AES-256. Установка pyminizip не требуется для этой fallback-ветки и не выполнена. Ни одна ветка ZIP в этой подготовке не исполнялась.
+Pyminizip is imported inside a try block during ZIP creation and is absent from the observed environment; the code falls back to pyzipper AES-256. Installing pyminizip is not required for that fallback path and was not done. No ZIP path was executed during this preparation.
 
-Полный цикл Telegram → очередь → генерация → независимая проверка ключ/адрес → выдача требует отдельного согласованного теста без средств. Пока команды рабочего запуска и обещания работоспособности не предоставляются.
+The complete Telegram → queue → generation → independent key/address verification → delivery cycle requires a separately agreed test without funds. Production startup commands and assurances of functionality are not provided at this stage.

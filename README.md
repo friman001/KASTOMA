@@ -1,31 +1,32 @@
 # KASTOMA
 
-Существующий сервис персонализированных (vanity) криптовалютных адресов: Telegram-интерфейс, обработка заданий и внешние генераторы. Генератор создаёт новый адрес и соответствующий приватный ключ; поиск доступа к чужим кошелькам не является назначением проекта.
+An existing personalized (vanity) cryptocurrency address service with a Telegram interface, job processing, and external generators. The generator creates a new address and its corresponding private key; gaining access to other people's wallets is not the purpose of this project.
 
-## Статус этой папки
+## Status of this directory
 
-**Очищенные исходники и документация, не готовый дистрибутив.** На 2026-12-04 включены три существующих Python-модуля. Конфигурационные значения, администраторы и credentials заменены чтением env; исходные комментарии исключены AST-переносом (добавлен комментарий об отключении cloud BTC). Синтаксис проверен без исполнения. Публикация очищенной копии разрешена владельцем; происхождение движков не подтверждено, EXE не поставляются. Облачный BTC entry point отключён только в этой копии; e2e не выполнялся.
+**Sanitized source code and documentation, not a ready-to-use distribution.** As of 2026-12-04, this copy includes three existing Python modules. Configuration values, administrator IDs, and credentials have been replaced with environment-variable reads; original comments were omitted during the AST-based transfer (a comment documenting the disabled cloud BTC path was added). Syntax was checked without executing the application. The owner authorized publication of this sanitized copy; engine provenance remains unverified, and EXE files are not included. The cloud BTC entry point is disabled only in this copy; no end-to-end test has been performed. This English revision also replaces misleading interface claims with explicit experimental-status, no-real-funds, and current plaintext-risk warnings; it does not fix the underlying key-handling risks.
 
-Удалённая система при подготовке не изменялась. При проверке опубликованного состава не обнаружены клиентские результаты, секреты, реальные настройки, логи, базы, архивы или бинарные движки; история исходного проекта не импортирована. Не запускайте второй экземпляр бота против рабочего аккаунта.
+The remote system was not changed during preparation. Inspection of the publication contents found no customer results, secrets, real configuration values, logs, databases, archives, or binary engines; the original project's history was not imported. Do not run a second bot instance against the production account.
 
-## Документы
+## Documentation
 
-- [Архитектура и границы доказательств](docs/architecture.md)
-- [Подготовка воспроизводимого запуска](docs/setup.md)
-- [План развития существующего проекта](docs/roadmap.md)
-- [Происхождение и лицензии компонентов](docs/third-party.md)
-- [Условия публикации](docs/publication.md)
-- [Проверки этой подготовки](docs/verification.md)
-- [Безопасность](SECURITY.md)
+- [Architecture and evidence boundaries](docs/architecture.md)
+- [Preparing a reproducible setup](docs/setup.md)
+- [Roadmap for the existing project](docs/roadmap.md)
+- [Component provenance and licenses](docs/third-party.md)
+- [Publication conditions](docs/publication.md)
+- [Verification of this preparation](docs/verification.md)
+- [Security](SECURITY.md)
+- [Key-security plan](docs/key-security-plan.md)
 
-`.env.example` содержит реальные имена env очищенной копии; автоматической загрузки `.env` нет. `.gitignore` — дополнительная защита, не замена проверке содержимого и истории.
+`.env.example` lists the actual environment-variable names used by this sanitized copy; `.env` files are not loaded automatically. `.gitignore` is an additional safeguard, not a substitute for inspecting contents and history.
 
-## Лицензия
+## License
 
-Лицензия KASTOMA владельцем не выбрана; файл LICENSE намеренно отсутствует. Этот документ не предоставляет разрешения на распространение чужого кода. Разрешение владельца на эту публикацию не является независимой проверкой авторства или лицензией для дальнейшего использования. Лицензии сторонних компонентов сохраняют силу; их сведения приведены в docs/third-party.md.
+The owner has not chosen a license for KASTOMA; the LICENSE file is intentionally absent. This document does not grant permission to redistribute third-party code. The owner's authorization for this publication is neither independent verification of authorship nor a license for further use. Third-party component licenses remain applicable; their evidence is documented in [docs/third-party.md](docs/third-party.md).
 
-## Важно перед использованием
+## Important before use
 
-**Не использовать для реальных средств.** Код сохраняет и выводит приватный материал, может записывать пароль ZIP в журнал и при отказе шифрования отправляет незашифрованный ZIP. Это известные неисправленные риски перенесённого кода, не безопасный релиз. См. [SECURITY.md](SECURITY.md).
+**Do not use with real funds.** The code saves and outputs private material, may log the ZIP password, and sends an unencrypted ZIP if encryption fails. These are known, unresolved risks in the transferred code, not a secure release. See [SECURITY.md](SECURITY.md) and the [key-security plan](docs/key-security-plan.md).
 
-Без запуска приложения можно выполнить `python3 tests/static_checks.py` и `python3 tests/publication_checks.py`: синтаксис, конфигурация, точный состав файлов и эвристики чувствительных данных. Публичный исходный код без выбранной лицензии не является лицензированным open-source релизом.
+Without running the application, you can run `python3 tests/static_checks.py` and `python3 tests/publication_checks.py` to check syntax, configuration, the exact file inventory, and sensitive-data heuristics. Public source code without a chosen license is not a licensed open-source release.

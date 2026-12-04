@@ -1,19 +1,19 @@
-# Условия публикации
+# Publication conditions
 
-Владелец разрешил публикацию очищенной копии в единственном публичном репозитории [friman001/KASTOMA](https://github.com/friman001/KASTOMA). Авторизация GitHub проверена через настроенный `gh`; токены не извлекались и не включались в файлы. Устаревший блокер подключения GitHub снят.
+The owner authorized publication of the sanitized copy in the single public repository [friman001/KASTOMA](https://github.com/friman001/KASTOMA). GitHub authorization was checked through the configured `gh`; tokens were neither extracted nor included in files. The earlier GitHub-connection blocker has been resolved.
 
-## Состав и границы
+## Inventory and boundaries
 
-Точный allowlist находится в `tests/publication_checks.py`: три очищенных Python-модуля, документация, два evidence manifests, observed requirements, два безопасных статических теста, `.gitignore` и пустой `.env.example` — всего 18 файлов. Используется отдельный Git-корень этой папки, без истории родительского workspace, логов, клиентских результатов, credentials, EXE и других бинарников. Перед подготовкой коммита удалённый репозиторий проверен: refs отсутствовали. При конкурентных коммитах обычный push должен отказать; переписывать чужую историю нельзя.
+The exact allowlist is in `tests/publication_checks.py`: three sanitized Python modules, documentation, two evidence manifests, observed requirements, two safe static tests, `.gitignore`, and an empty `.env.example`. The initial audited publication contained 18 files; the current English revision adds the key-security plan for a total of 19 files. This directory has its own Git root, without the parent workspace's history, logs, customer results, credentials, EXE files, or other binaries. Before preparing the initial commit, the remote repository was checked and had no refs. If concurrent commits occur, a normal push must reject the update; do not rewrite someone else's history.
 
-Проверки содержимого и их ограничения описаны в [verification.md](verification.md). Публичная доступность исходников не означает безопасный или воспроизводимый релиз.
+Content checks and their limitations are described in [verification.md](verification.md). Publicly available source code is not necessarily a safe or reproducible release.
 
-## Открытые ограничения
+## Outstanding limitations
 
-- Лицензию проекта владелец не выбрал: LICENSE намеренно отсутствует. Это публично доступный исходный код, **не лицензированный open-source релиз**. Авторство фрагментов и сторонние права независимо не подтверждены; разрешение владельца на эту публикацию не заменяет эти проверки.
-- Происхождение EXE не подтверждено; они не распространяются. Лицензионные свидетельства отдельно установленных зависимостей приведены в third-party.md и не являются юридическим заключением.
-- Есть observed requirements, но нет проверенного lock, clean-install и e2e.
-- Cloud BTC entry point отключён только в этой копии. SSH helpers не изолированы от прямого вызова.
-- Ключи в исходном поведении сохраняются в открытом виде; шифрование ZIP не гарантировано, есть незашифрованный fallback и риск записи пароля в журнал. Неверные старые тексты интерфейса сохранены как часть переноса и явно опровергнуты в SECURITY.md; запускать код для реальных средств нельзя.
+- The owner has not selected a project license: LICENSE is intentionally absent. This is publicly available source code, **not a licensed open-source release**. Authorship of individual fragments and third-party rights have not been independently verified; the owner's permission for this publication does not replace those checks.
+- EXE provenance is unverified; these files are not distributed. License evidence for separately installed dependencies is recorded in [third-party.md](third-party.md) and is not a legal opinion.
+- Observed requirements are provided, but there is no verified lockfile, clean installation, or end-to-end test.
+- The cloud BTC entry point is disabled only in this copy. SSH helpers are not isolated against direct invocation.
+- The code's underlying behavior stores keys in plaintext; ZIP encryption is not guaranteed, an unencrypted fallback exists, and passwords may be logged. This English revision replaces the old misleading interface text with explicit warnings about experimental status, real funds, and current plaintext risks. Those wording changes do not fix the vulnerabilities; do not run this code with real funds.
 
-Технических блокеров для публикации этого проверенного состава не выявлено. Для рабочего выпуска перечисленные ограничения остаются обязательными отдельными задачами; публикация их не устраняет.
+No technical blockers were identified for publishing the audited inventory. Fresh checks of the current 19-file English revision are recorded separately from the historical audit in verification.md. The limitations above remain mandatory, separate tasks for an operational release; publication does not resolve them.

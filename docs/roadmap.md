@@ -1,26 +1,31 @@
-# План развития
+# Roadmap
 
-Продолжать существующий KASTOMA, не разрабатывать под видом переноса новую замену.
+Continue the existing KASTOMA project; do not build a replacement under the guise of transferring it.
 
-## 1. Безопасный репозиторий
-- Подтверждение правообладателя и выбор лицензии владельцем.
-- Ротация ранее раскрытых credentials: факт ротации пока не подтверждён; старые значения не использовать.
-- Ручная очистка и обзор исходников перед экспортом; проверка секретов повторно по всем файлам и будущей Git-истории.
-- Фиксация происхождения движков, точных версий зависимостей и обязательств лицензий.
-- Критерий: только проверенный код и синтетические fixtures, воспроизводимые зависимости, согласованная лицензия; подключён разрешённый инструмент публикации.
+## 1. Safe repository
 
-## 2. Стабильность и проверяемый результат
-- Watchdog: UNKNOWN при ошибке обнаружения, точное сопоставление скрипта, проверка запуска и защита от дублей.
-- Обработка ошибок очереди, таймаутов и прерывания процесса без утечки ключей.
-- Независимая проверка соответствия TRX ключа адресу; затем согласованный end-to-end тест.
-- Критерий: тесты успешных и ошибочных веток, отсутствие дублей polling, подтверждённая выдача без средств.
+- Obtain rights-holder confirmation and the owner's license choice.
+- Rotate previously exposed credentials: rotation has not yet been confirmed; do not reuse old values.
+- Manually sanitize and review sources before export; repeat secret checks across all files and future Git history.
+- Record engine provenance, exact dependency versions, and license obligations.
+- Acceptance criterion: reviewed code and synthetic fixtures only, reproducible dependencies, an agreed license, and an authorized publication tool connected.
 
-## 3. Безопасность ключей
-- Модель угроз для генерации, хранения, архивирования, передачи и удаления.
-- Оценка вариантов, при которых сервис не получает полный пользовательский ключ; не объявлять их реализованными.
-- Критерий: документированные ограничения доверия, политика минимального хранения и проверка независимым специалистом.
+## 2. Stability and verifiable results
 
-## 4. Удобство и экономика
-- Измерение времени ожидания, отмена/статус заданий, тесты нагрузки.
-- Учёт реальной стоимости вычислений перед обсуждением GPU или аренды.
-- Платежи, тарифы, оформление и контент — после отдельного решения владельца и тестов; никаких расходов по этому плану автоматически.
+- Watchdog: report UNKNOWN on detection errors, match the exact script, verify startup, and prevent duplicates.
+- Handle queue errors, timeouts, and process interruption without leaking keys.
+- Independently verify TRX key-to-address correspondence; then perform an agreed end-to-end test.
+- Acceptance criterion: tests for success and failure paths, no duplicate polling, and confirmed delivery without funds.
+
+## 3. Key security
+
+- Define a threat model for generation, storage, archiving, transmission, and deletion.
+- Evaluate options in which the service never receives the user's complete key; do not claim they are implemented.
+- Follow the [key-security plan](key-security-plan.md), keeping planned work distinct from verified protections.
+- Acceptance criterion: documented trust limitations, a minimal-retention policy, and review by an independent specialist.
+
+## 4. Usability and economics
+
+- Measure wait times, add job cancellation/status, and perform load tests.
+- Establish actual compute costs before discussing GPUs or rentals.
+- Payments, pricing, presentation, and content require a separate owner decision and tests; this plan does not automatically authorize any spending.

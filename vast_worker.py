@@ -20,13 +20,13 @@ def _load_instance() -> dict:
         return {}
 
 def _ssh(host: str, port: int, cmd: str, timeout: int=60) -> tuple[int, str]:
-    """Выполняет команду на сервере через SSH (bash -s)."""
+    """Run a command on the server over SSH (bash -s)."""
     ssh_cmd = ['ssh', '-o', 'StrictHostKeyChecking=no', '-o', 'ConnectTimeout=10', '-i', VAST_SSH_KEY, '-p', str(port), f'root@{host}', 'bash -s']
     r = subprocess.run(ssh_cmd, input=cmd, capture_output=True, text=True, timeout=timeout + 15)
     return (r.returncode, (r.stdout + r.stderr).strip())
 
 def _ensure_binary(host: str, port: int) -> bool:
-    """Загружает бинарник если его нет на сервере."""
+    """Upload the binary if it is missing from the server."""
     rc, out = _ssh(host, port, 'test -f /root/VanitySearch && echo YES || echo NO', timeout=15)
     if 'YES' in out:
         return True
@@ -42,9 +42,9 @@ def _ensure_binary(host: str, port: int) -> bool:
 
 async def run_btc_6char(prefix: str, progress_cb=None) -> dict:
     """
-    Генерирует BTC vanity адрес с 6-символьным префиксом на постоянном GPU сервере.
-    Возвращает {"ok": True, "address": ..., "wif": ..., "hex": ...}
-    или {"ok": False, "error": ...}
+    Legacy six-character BTC vanity search on a persistent GPU server; disabled in this copy.
+    Returns {"ok": True, "address": ..., "wif": ..., "hex": ...}
+    or {"ok": False, "error": ...}
     """
 
     async def _progress(msg: str):

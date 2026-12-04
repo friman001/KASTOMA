@@ -1,8 +1,8 @@
 """
 TRX vanity queue runner for vanitygen-plusplus (OpenCL)
-- Очередь задач (add/run/list/cancel), строгий регистр
-- НЕ пишет файлы результатов (results/ не используется)
-- Вся выдача идёт в history.jsonl, откуда бот забирает address/priv
+- Job queue (add/run/list/cancel), case-sensitive by default
+- Does not write separate result files (results/ is unused)
+- Writes results, including plaintext keys, to history.jsonl; the bot reads address/priv
 """
 import argparse, os, sys, json, time, re, uuid, shutil, math, subprocess
 from datetime import datetime
