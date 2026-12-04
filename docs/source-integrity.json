@@ -1,6 +1,6 @@
 {
   "kastoma_vanity_wrapper.py": {
-    "sha256": "f86d2c7956155f8e321ff6a4b4ee716d95062bcadf7292f84a352c1bfc39add5",
+    "sha256": "616f86fb5355a5a84de97a9f7fdbfa610afedbe66d2e8ba5b9eb90ca95d9aa57",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {

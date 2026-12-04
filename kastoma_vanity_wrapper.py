@@ -470,7 +470,10 @@ async def show_coin_select(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if wmid:
         await delete_safe(context, update.effective_chat.id, wmid)
         st['welcome_msg_id'] = None
+    st.pop('coin_menu', None)
+    st.pop('confirmation', None)
     m = await update.effective_chat.send_message('Choose the coin to generate:', parse_mode='Markdown', disable_web_page_preview=True, reply_markup=coin_select_kb())
+    st['coin_menu'] = (update.effective_chat.id, m.message_id)
     st['status_msg_id'] = m.message_id
     USER_STATE[uid] = st
 
@@ -520,6 +523,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     st = USER_STATE.get(uid, {}) or {}
     if time.time() - st.get('last_start_ts', 0) < START_DEBOUNCE_SEC:
         return
+    if st.get('phase') in ('generating', 'await_password'):
+        return
     st['last_start_ts'] = time.time()
     USER_STATE[uid] = st
     if DELETE_USER_TEXT and update.message:
@@ -561,13 +566,15 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _bg(delete_message_later(context, update.effective_chat.id, _imid, 120))
         return
     if txt == GEN_BTN:
+        if st.get('phase') in ('generating', 'await_password'):
+            return
         if BUSY.get('active'):
             await send_busy_banner(update, context)
             return
         set_phase(uid, 'coin_select')
         await show_coin_select(update, context)
         return
-    if st.get('phase') != 'gen_wait':
+    if st.get('phase') not in ('gen_wait', 'await_confirm'):
         return
     if BUSY.get('active'):
         await send_busy_banner(update, context)
@@ -646,8 +653,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         coin = data.split(':', 1)[1]
         uid = q.from_user.id
         st = USER_STATE.setdefault(uid, {})
-        if coin not in COINS or st.get('phase') != 'coin_select' or BUSY.get('active'):
+        if (coin not in COINS or st.get('phase') != 'coin_select' or BUSY.get('active')
+                or st.get('coin_menu') != (q.message.chat.id, q.message.message_id)):
             return
+        st.pop('coin_menu', None)
         st.pop('confirmation', None)
         st['coin'] = coin
         set_phase(uid, 'gen_wait')
@@ -699,7 +708,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         finally:
             if st.get('phase') == 'generating':
                 st['phase'] = 'gen_wait'
-            if BUSY.get('owner') == uid:
+            if BUSY.get('owner') == uid and st.get('phase') != 'await_password':
                 BUSY.update(active=False, owner=None, kind='', started_at=0.0)
         return
 
@@ -719,7 +728,7 @@ async def run_vanity_and_reply(update: Update, context: ContextTypes.DEFAULT_TYP
     if uid in RUNNING and RUNNING[uid].returncode is None:
         await upsert_status(update, context, 'Another job is already running for you. Please wait.')
         return
-    cmd = [VANITY_EXE]
+    cmd = [str(VANITY_EXE)]
     if USE_GPU:
         cmd.append('-gpu')
     cmd += ['-stop', prefix]
@@ -790,6 +799,9 @@ async def run_vanity_and_reply(update: Update, context: ContextTypes.DEFAULT_TYP
                 last_ui = now
         await proc.wait()
     finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
         RUNNING.pop(uid, None)
     elapsed = time.time() - start_ts
     if elapsed < MIN_VISUAL_SECONDS:

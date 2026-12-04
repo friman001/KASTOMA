@@ -58,6 +58,7 @@ class Handlers(unittest.IsolatedAsyncioTestCase):
         cls.env.start()
         cls.bot = importlib.import_module('kastoma_vanity_wrapper')
         cls.real_oclv = staticmethod(cls.bot.run_oclv_and_reply)
+        cls.real_btc = staticmethod(cls.bot.run_vanity_and_reply)
 
     @classmethod
     def tearDownClass(cls):
@@ -81,7 +82,7 @@ class Handlers(unittest.IsolatedAsyncioTestCase):
 
     async def click(self, data, chat=2):
         self.update.callback_query = NS(data=data, from_user=NS(id=1),
-                                       message=NS(chat=NS(id=chat)), answer=AsyncMock())
+                                       message=NS(chat=NS(id=chat), message_id=3), answer=AsyncMock())
         await self.bot.on_callback(self.update, self.context)
 
     async def test_all_coins_no_queue_before_confirmation_and_single_charge(self):
@@ -109,6 +110,109 @@ class Handlers(unittest.IsolatedAsyncioTestCase):
                     runner.assert_awaited_once()
                     self.assertEqual(self.bot.QUOTA[1]['count'], 1)
                 self.assertFalse(self.bot.BUSY['active'])
+
+    async def test_reentry_invalidates_old_confirmation(self):
+        self.bot.USER_STATE[1] = {'coin': 'BTC', 'phase': 'gen_wait'}
+        self.update.message.text = 'BANK'
+        await self.bot.on_text(self.update, self.context)
+        old = self.bot.upsert_status.call_args.kwargs['reply_markup'].inline_keyboard[0][0].callback_data
+        self.update.message.text = 'cash'
+        await self.bot.on_text(self.update, self.context)
+        new = self.bot.upsert_status.call_args.kwargs['reply_markup'].inline_keyboard[0][0].callback_data
+        self.assertNotEqual(old, new)
+        await self.click(old)
+        self.bot.run_vanity_and_reply.assert_not_called()
+        await self.click(new)
+        self.bot.run_vanity_and_reply.assert_awaited_once_with(self.update, self.context, '1cash')
+
+    async def test_coin_menu_is_bound_to_chat_and_message(self):
+        state = self.bot.USER_STATE[1] = {'phase': 'coin_select', 'coin_menu': (2, 4)}
+        await self.click('coin:LTC')  # old message in correct chat
+        self.assertEqual(state['phase'], 'coin_select')
+        state['coin_menu'] = (99, 3)
+        await self.click('coin:LTC')  # correct message number in wrong chat
+        self.assertEqual(state['phase'], 'coin_select')
+        state['coin_menu'] = (2, 3)
+        self.context.bot = NS(send_message=AsyncMock(return_value=NS(message_id=5)))
+        with patch.object(self.bot, 'delete_safe', AsyncMock()):
+            await self.click('coin:LTC')
+        self.assertEqual(state['coin'], 'LTC')
+        self.assertEqual(state['phase'], 'gen_wait')
+        self.assertNotIn('coin_menu', state)
+
+    async def test_two_users_cannot_reserve_concurrently(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def running(*args):
+            entered.set()
+            await release.wait()
+        self.bot.run_vanity_and_reply.side_effect = running
+        tokens, _ = issue(self.bot.USER_STATE.setdefault(1, {'coin': 'BTC'}), 1, 2, 'BTC', 'BANK', ['BANK'])
+        other, _ = issue(self.bot.USER_STATE.setdefault(9, {'coin': 'BTC'}), 9, 8, 'BTC', 'cash', ['cash'])
+        task = asyncio.create_task(self.click(tokens[0]))
+        await asyncio.wait_for(entered.wait(), 2)
+        update = NS(effective_user=NS(id=9), effective_chat=NS(id=8),
+                    callback_query=NS(data=other[0], from_user=NS(id=9),
+                                      message=NS(chat=NS(id=8)), answer=AsyncMock()))
+        try:
+            await self.bot.on_callback(update, self.context)
+            self.assertNotIn(9, self.bot.QUOTA)
+            self.bot.run_vanity_and_reply.assert_awaited_once()
+        finally:
+            release.set()
+            await task
+
+    async def test_result_session_keeps_reservation_and_cannot_be_reset(self):
+        state = self.bot.USER_STATE[1] = {'coin': 'BTC'}
+        tokens, _ = issue(state, 1, 2, 'BTC', 'BANK', ['BANK'])
+        async def result(*args):
+            state['phase'] = 'await_password'
+        self.bot.run_vanity_and_reply.side_effect = result
+        await self.click(tokens[0])
+        self.assertTrue(self.bot.BUSY['active'])
+        self.update.message.text = self.bot.GEN_BTN
+        await self.bot.on_text(self.update, self.context)
+        await self.bot.start(self.update, self.context)
+        self.assertIs(self.bot.USER_STATE[1], state)
+        self.assertEqual(state['phase'], 'await_password')
+
+    async def test_duplicate_click_during_generation_and_cancel_cleanup(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def running(*args):
+            entered.set()
+            await release.wait()
+        self.bot.run_vanity_and_reply.side_effect = running
+        state = self.bot.USER_STATE[1] = {'coin': 'BTC'}
+        tokens, _ = issue(state, 1, 2, 'BTC', 'BANK', ['BANK'])
+        task = asyncio.create_task(self.click(tokens[0]))
+        await asyncio.wait_for(entered.wait(), 2)
+        try:
+            await self.click(tokens[0])
+            self.bot.run_vanity_and_reply.assert_awaited_once()
+            self.assertEqual(self.bot.QUOTA[1]['count'], 1)
+        finally:
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertFalse(self.bot.BUSY['active'])
+        self.assertEqual(state['phase'], 'gen_wait')
+
+    async def test_btc_cancel_reaps_mock_process(self):
+        entered = asyncio.Event()
+        async def read():
+            entered.set()
+            await asyncio.Event().wait()
+        proc = NS(returncode=None, stdout=NS(readline=read), kill=Mock(), wait=AsyncMock())
+        self.bot.USER_STATE[1] = {'coin': 'BTC', 'phase': 'generating'}
+        with patch.object(Path, 'exists', return_value=True), \
+             patch('asyncio.create_subprocess_exec', AsyncMock(return_value=proc)):
+            task = asyncio.create_task(self.real_btc(self.update, self.context, '1BANK'))
+            await asyncio.wait_for(entered.wait(), 2)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        proc.kill.assert_called_once()
+        proc.wait.assert_awaited_once()
+        self.assertNotIn(1, self.bot.RUNNING)
 
     async def test_eth_original_case_retained_but_blocked(self):
         for text in ['BEEF', 'beef', 'bEeF', '0xBEEF', '0XBEEF']:
