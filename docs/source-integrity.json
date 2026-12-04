@@ -1,6 +1,6 @@
 {
   "kastoma_vanity_wrapper.py": {
-    "sha256": "71de050c266ee0c6104f312ab94ecd9b970ce0706f212ec1cf89e72a234611d7",
+    "sha256": "e58e455d3d401072feb3f9359c90b4db8baf2e8766ffd774d01c16625027242c",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -68,7 +68,7 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "English docstrings and explicit experimental/plaintext-risk UI warnings",
+    "local_change": "English docstrings and explicit experimental/plaintext-risk UI warnings; KASTOMA GitHub link in welcome",
     "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   },
   "TRX/trx_vanity_console.py": {
