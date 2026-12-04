@@ -37,7 +37,7 @@ assert any(isinstance(n, ast.Return) for n in entry.body[:3]), 'Cloud gate missi
 manifest = json.loads((ROOT / 'docs/source-integrity.json').read_text())
 for rel in MODULES:
     assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == manifest[rel]['sha256']
-for rel in ['prefix_policy.py', 'prefix_confirmation.py']:
+for rel in ['prefix_policy.py', 'prefix_confirmation.py', 'queue_protocol.py']:
     compile((ROOT / rel).read_text(), rel, 'exec')
 for p in ROOT.rglob('*'):
     assert not p.is_symlink(), 'Symlink in staging'

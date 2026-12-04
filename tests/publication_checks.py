@@ -15,7 +15,8 @@ ALLOWLIST = {
     'docs/third-party.md', 'docs/publication.md', 'docs/verification.md',
     'docs/source-integrity.json', 'docs/dependency-evidence.json',
     'docs/key-security-plan.md', 'docs/prefix-confirmation.md',
-    'prefix_policy.py', 'prefix_confirmation.py',
+    'prefix_policy.py', 'prefix_confirmation.py', 'queue_protocol.py',
+    'tests/test_queue_lifecycle.py', 'docs/queue-lifecycle.md',
     'tests/test_prefix_policy.py', 'tests/test_confirmation_flow.py', 'tests/test_runner_gate.py',
 }
 files = set()

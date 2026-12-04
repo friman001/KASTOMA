@@ -247,6 +247,8 @@ class Handlers(unittest.IsolatedAsyncioTestCase):
         self.bot.USER_STATE[1] = {'coin': 'ETH', 'phase': 'generating'}
         with patch.object(self.bot, 'oclv_add_job', AsyncMock(return_value=('mock', '', 'BEEF'))), \
              patch.object(self.bot, 'trx_tail_history_find', return_value={'ok': True, 'address': 'malformed', 'priv': None}), \
+             patch.object(self.bot.QueueProtocol, 'terminal', return_value={'status': 'ok'}), \
+             patch.object(self.bot.QueueProtocol, 'cancelled', return_value=False), \
              patch.object(self.bot, 'edit_progress', AsyncMock()), \
              patch.object(self.bot, 'trx_append_found') as persist:
             await self.real_oclv(self.update, self.context, 'ETH', 'BEEF')

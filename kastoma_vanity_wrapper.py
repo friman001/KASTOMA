@@ -1,4 +1,6 @@
 import asyncio
+import uuid
+from queue_protocol import QueueProtocol
 import os, re, sys, math, time, zipfile, tempfile, json
 from pathlib import Path
 from prefix_policy import (COINS, parse_input, validate_core, rules, suggestions,
@@ -523,7 +525,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     st = USER_STATE.get(uid, {}) or {}
     if time.time() - st.get('last_start_ts', 0) < START_DEBOUNCE_SEC:
         return
-    if st.get('phase') in ('generating', 'await_password'):
+    if st.get('phase') in ('generating', 'stopping', 'await_password'):
         return
     st['last_start_ts'] = time.time()
     USER_STATE[uid] = st
@@ -566,7 +568,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _bg(delete_message_later(context, update.effective_chat.id, _imid, 120))
         return
     if txt == GEN_BTN:
-        if st.get('phase') in ('generating', 'await_password'):
+        if st.get('phase') in ('generating', 'stopping', 'await_password'):
             return
         if BUSY.get('active'):
             await send_busy_banner(update, context)
@@ -708,7 +710,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         finally:
             if st.get('phase') == 'generating':
                 st['phase'] = 'gen_wait'
-            if BUSY.get('owner') == uid and st.get('phase') != 'await_password':
+            if BUSY.get('owner') == uid and st.get('phase') not in ('await_password', 'stopping'):
                 BUSY.update(active=False, owner=None, kind='', started_at=0.0)
         return
 
@@ -847,14 +849,40 @@ async def oclv_add_job(coin: str, core: str, device: int=0) -> tuple[str | None,
         pattern = core
     else:
         pattern = cfg['first_char'] + core
-    cmd = [str(TRX_PYEXE), '-u', str(TRX_CONSOLE), 'add', '--coin', coin, '--pattern', pattern, '--device', str(device)]
-    if cfg['case_insensitive']:
-        cmd.append('--insensitive')
-    proc = await asyncio.create_subprocess_exec(*cmd, cwd=str(TRX_ROOT), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-    out_b, _ = await proc.communicate()
-    out = out_b.decode('utf-8', 'ignore') if isinstance(out_b, (bytes, bytearray)) else out_b or ''
-    m = JOBID_RE.search(out or '')
-    return (m.group(1) if m else None, out, pattern)
+    # Publish locally without an await/subprocess: the caller obtains the ID
+    # before cancellation can be injected, including cancellation during add.
+    jobid = uuid.uuid4().hex
+    QueueProtocol(TRX_ROOT).publish({'id': jobid, 'coin': coin, 'pattern': pattern,
+                                    'device': device, 'case_insensitive': False})
+    return jobid, '', pattern
+
+async def oclv_stop_and_wait(jobid: str):
+    queue = QueueProtocol(TRX_ROOT)
+    queue.cancel(jobid)
+    # No deadline pretending success: missing runner/failed kill retains BUSY.
+    while not queue.terminal(jobid):
+        await asyncio.sleep(0.1)
+
+async def oclv_cleanup(uid: int, jobid: str):
+    st = USER_STATE[uid]
+    st['phase'] = 'stopping'
+    st.pop('pending_result', None)
+    cleanup = asyncio.create_task(oclv_stop_and_wait(jobid))
+    # Repeated cancellation must not detach the stop acknowledgement wait.
+    cancelled = False
+    while True:
+        try:
+            await asyncio.shield(cleanup)
+            break
+        except asyncio.CancelledError:
+            if cleanup.cancelled():
+                # Global shutdown cancelled the worker too: retain stopping/BUSY,
+                # never spin on an already-cancelled task or pretend an ack.
+                raise
+            cancelled = True
+    st['phase'] = 'gen_wait'
+    if cancelled:
+        raise asyncio.CancelledError
 
 def trx_tail_history_find(jobid: str) -> dict | None:
     if not TRX_HIST.exists():
@@ -864,20 +892,13 @@ def trx_tail_history_find(jobid: str) -> dict | None:
             lines = f.readlines()
         for line in reversed(lines[-500:]):
             if jobid in line:
-                return json.loads(line)
+                entry = json.loads(line)
+                if entry.get('jobid') == jobid:
+                    return entry
     except Exception:
         pass
     return None
 
-async def trx_wait_history_ok(jobid: str, timeout_sec: int=WAIT_TIMEOUT_SEC) -> tuple[dict | None, str]:
-    t0 = time.time()
-    while True:
-        h = trx_tail_history_find(jobid)
-        if h:
-            return (h, 'ok') if h.get('ok') else (None, f"fail: {h.get('error')}")
-        if time.time() - t0 > timeout_sec:
-            return (None, 'timeout')
-        await asyncio.sleep(1.0)
 
 def trx_append_found(prefix: str, addr: str, priv: str | None):
     try:
@@ -897,63 +918,73 @@ async def run_oclv_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE,
         await upsert_status(update, context, f'❗️ {coin}: failed to add job.\n' + (out or 'no output'))
         set_phase(uid, 'gen_wait')
         return
-    prefix_shown = cfg['first_char'] + core
-    n = max(len(core), 1)
-    t0 = time.time()
-    hist, stt = (None, 'timeout')
-    last_ui = 0.0
-    await edit_progress(update, context, forge_ui(prefix_shown, 0, 0))
-    while True:
-        h = trx_tail_history_find(jobid)
-        if h:
-            hist = h
-            stt = 'ok' if h.get('ok') else f"fail: {h.get('error')}"
-            break
-        if time.time() - t0 > WAIT_TIMEOUT_SEC:
-            stt = 'timeout'
-            break
-        now = time.time()
-        if now - last_ui >= 1.0:
-            pct = synth_pct(now - t0, expected_median(coin, n))
-            await edit_progress(update, context, forge_ui(prefix_shown, pct, now - t0))
-            last_ui = now
-        await asyncio.sleep(0.5)
-    if stt.startswith('fail'):
-        err = (hist or {}).get('error') if hist else stt
-        err_s = str(err or '').lower()
-        if 'not possible' in err_s:
-            msg = f"⚠️ Prefix `{prefix_shown}` isn't possible for {coin} (base58check limits the 2nd char). Try: {vanity_examples(coin, max_prefix_len(uid, coin))}"
-        elif 'invalid character' in err_s:
-            msg = f'⚠️ Invalid character in prefix. {err}'
-        else:
-            msg = '❌ Generation failed. Try again.'
-        await upsert_status(update, context, msg)
-        set_phase(uid, 'gen_wait')
-        return
-    if stt == 'timeout':
-        await upsert_status(update, context, f'⏳ Timeout waiting for {coin} result.')
-        set_phase(uid, 'gen_wait')
-        return
-    addr_raw = hist.get('address') or ''
-    priv = hist.get('priv') or ''
-    if coin == 'ETH':
-        try:
-            addr = validate_eth_output(addr_raw, core)
-        except ValueError:
+    try:
+        prefix_shown = cfg['first_char'] + core
+        n = max(len(core), 1)
+        t0 = time.monotonic()
+        hist, stt = (None, 'timeout')
+        last_ui = 0.0
+        await edit_progress(update, context, forge_ui(prefix_shown, 0, 0))
+        while True:
+            receipt = QueueProtocol(TRX_ROOT).terminal(jobid)
+            h = trx_tail_history_find(jobid) if receipt else None
+            if receipt and (receipt['status'] != 'ok' or QueueProtocol(TRX_ROOT).cancelled(jobid)):
+                stt = 'fail: stopped'
+                break
+            if h:
+                hist = h
+                stt = 'ok' if h.get('ok') else f"fail: {h.get('error')}"
+                break
+            if time.monotonic() - t0 > WAIT_TIMEOUT_SEC:
+                stt = 'timeout'
+                break
+            now = time.monotonic()
+            if now - last_ui >= 1.0:
+                pct = synth_pct(now - t0, expected_median(coin, n))
+                await edit_progress(update, context, forge_ui(prefix_shown, pct, now - t0))
+                last_ui = now
+            await asyncio.sleep(0.5)
+        if stt.startswith('fail'):
+            err = (hist or {}).get('error') if hist else stt
+            err_s = str(err or '').lower()
+            if 'not possible' in err_s:
+                msg = f"⚠️ Prefix `{prefix_shown}` isn't possible for {coin} (base58check limits the 2nd char). Try: {vanity_examples(coin, max_prefix_len(uid, coin))}"
+            elif 'invalid character' in err_s:
+                msg = f'⚠️ Invalid character in prefix. {err}'
+            else:
+                msg = '❌ Generation failed. Try again.'
+            await upsert_status(update, context, msg)
             set_phase(uid, 'gen_wait')
-            await upsert_status(update, context, 'ETH output rejected: checksum or exact prefix mismatch. No result or ZIP released.')
             return
-        priv_show = priv if priv.lower().startswith('0x') else '0x' + priv
-    else:
-        addr = addr_raw
-        priv_show = priv
-    pretty_prefix = cfg['first_char'] + core
-    trx_append_found(pretty_prefix, addr, priv_show)
-    USER_STATE[uid].update({'phase': 'await_password', 'pending_result': {'prefix': pretty_prefix, 'addr': addr, 'wif': None, 'hex': priv_show, 'coin': coin}})
-    await upsert_status(update, context, done_text(pretty_prefix, addr, SELF_DESTRUCT_SECONDS))
-    _mid = USER_STATE.get(uid, {}).get('status_msg_id')
-    if _mid:
-        await start_selfdestruct(context, update.effective_chat.id, uid, _mid, pretty_prefix, addr)
+        if stt == 'timeout':
+            await oclv_cleanup(uid, jobid)
+            await upsert_status(update, context, f'⏳ Timeout waiting for {coin} result.')
+            set_phase(uid, 'gen_wait')
+            return
+        addr_raw = hist.get('address') or ''
+        priv = hist.get('priv') or ''
+        if coin == 'ETH':
+            try:
+                addr = validate_eth_output(addr_raw, core)
+            except ValueError:
+                set_phase(uid, 'gen_wait')
+                await upsert_status(update, context, 'ETH output rejected: checksum or exact prefix mismatch. No result or ZIP released.')
+                return
+            priv_show = priv if priv.lower().startswith('0x') else '0x' + priv
+        else:
+            addr = addr_raw
+            priv_show = priv
+        pretty_prefix = cfg['first_char'] + core
+        trx_append_found(pretty_prefix, addr, priv_show)
+        USER_STATE[uid].update({'phase': 'await_password', 'pending_result': {'prefix': pretty_prefix, 'addr': addr, 'wif': None, 'hex': priv_show, 'coin': coin}})
+        await upsert_status(update, context, done_text(pretty_prefix, addr, SELF_DESTRUCT_SECONDS))
+        _mid = USER_STATE.get(uid, {}).get('status_msg_id')
+        if _mid:
+            await start_selfdestruct(context, update.effective_chat.id, uid, _mid, pretty_prefix, addr)
+    except BaseException:
+        # Includes UI/network failures after publication, not just task cancel.
+        await oclv_cleanup(uid, jobid)
+        raise
 
 def create_password_zip_single(src_file: str, arcname: str, out_zip: str, password: str):
     """Try pyminizip, then pyzipper (AES-256); return an error if both fail."""
