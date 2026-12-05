@@ -1,6 +1,6 @@
 {
   "kastoma_vanity_wrapper.py": {
-    "sha256": "1c2464d74df05db9a9c6d608990ee922f1360738ccc1b299df0092393238deb1",
+    "sha256": "fd172864edd8c815aa41a0b07ea36674a8a7444530976b8b3dc3be147b33363f",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -68,11 +68,11 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "English docstrings and explicit experimental/plaintext-risk UI warnings; KASTOMA GitHub link in welcome",
+    "local_change": "English docstrings and explicit experimental/plaintext-risk UI warnings; KASTOMA GitHub link in welcome; explicit prefix confirmation policy, backend revalidation and ETH fail-closed output/provenance gates; queue v2 cancellation ownership and terminal receipts",
     "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   },
   "TRX/trx_vanity_console.py": {
-    "sha256": "0e83a8d793aa1d0f7c87ec63952691532baab2e587d91dcbf010c19de89c41e3",
+    "sha256": "2fa6e9aedc43f26a433374e0dcf13f40a7f70a343335510d07fac084863e8bae",
     "remote_ast_roundtrip_equal": true,
     "transformations": [
       {
@@ -102,7 +102,7 @@
         "kind": "duplicate deployment string removed"
       }
     ],
-    "local_change": "English module docstring",
+    "local_change": "English module docstring; explicit prefix confirmation policy, backend revalidation and ETH fail-closed output/provenance gates; queue v2 cancellation ownership and terminal receipts",
     "evidence_scope": "remote_ast_roundtrip_equal is historical pre-publication evidence; sha256 identifies the current English public source, not production"
   },
   "vast_worker.py": {

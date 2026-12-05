@@ -5,9 +5,15 @@ TRX vanity queue runner for vanitygen-plusplus (OpenCL)
 - Writes results, including plaintext keys, to history.jsonl; the bot reads address/priv
 """
 import argparse, os, sys, json, time, re, uuid, shutil, math, subprocess
+import threading
+import queue
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+# Script is also invoked directly from the TRX directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from queue_protocol import QueueProtocol
+from prefix_policy import validate_engine_pattern, require_generation_enabled, validate_eth_output
 try:
     import sys as _sys
     _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -22,6 +28,11 @@ HIST_FILE = ROOT / 'history.jsonl'
 for p in (JOBS_DIR, DONE_DIR, TMP_DIR):
     p.mkdir(parents=True, exist_ok=True)
 OCL_BIN = os.environ['KASTOMA_TRX_ENGINE_PATH']
+ENGINE_TIMEOUT_SEC = 1800
+POLL_SEC = 0.1
+
+def protocol():
+    return QueueProtocol(ROOT)
 
 def now_ts() -> float:
     return time.time()
@@ -104,17 +115,12 @@ _BASE58_BAD = set('0OIl')
 _HEX_OK = set('0123456789abcdefABCDEF')
 
 def valid_pattern(coin: str, p: str) -> tuple[bool, str]:
-    """Pre-validate before launching oclvanitygen (saves time on obvious errors)."""
-    c = (coin or '').upper()
-    if c == 'ETH':
-        for ch in p:
-            if ch not in _HEX_OK:
-                return (False, f"ETH prefix must be hex only (0-9, a-f). Bad char: '{ch}'")
-        return (True, '')
-    for ch in p:
-        if ch in _BASE58_BAD:
-            return (False, f"Disallowed base58 char '{ch}' (not allowed: 0 O I l)")
-    return (True, '')
+    try:
+        validate_engine_pattern(coin, p)
+        require_generation_enabled(coin)
+    except ValueError as exc:
+        return False, str(exc)
+    return True, ''
 
 def run_job(job: dict) -> dict:
     """
@@ -134,8 +140,12 @@ def run_job(job: dict) -> dict:
     ok, reason = valid_pattern(coin, pattern)
     if not ok:
         return {'ok': False, 'error': f'Pattern invalid: {reason}'}
+    if case_ins:
+        return {'ok': False, 'error': 'Only exact-case patterns are supported'}
     if not Path(OCL_BIN).exists():
         return {'ok': False, 'error': f'[deployment value removed]{OCL_BIN}'}
+    if protocol().cancelled(jobid):
+        return {'ok': False, 'error': 'cancelled'}
     cmd = [OCL_BIN, '-C', coin, '-d', str(device), '-1', pattern]
     if case_ins:
         cmd.insert(1, '-i')
@@ -151,26 +161,64 @@ def run_job(job: dict) -> dict:
         proc = subprocess.Popen(cmd, cwd=bin_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, universal_newlines=True)
     except Exception as e:
         return {'ok': False, 'error': f'spawn error: {e}'}
+    reader_started = False
     try:
-        assert proc.stdout is not None
-        for line in proc.stdout:
+        # Reading stdout must not block cancellation of a silent engine.
+        output = queue.Queue()
+        def read_output():
+            try:
+                for line in proc.stdout:
+                    output.put(line)
+            except Exception as exc:
+                output.put(exc)
+            finally:
+                output.put(None)
+        reader = threading.Thread(target=read_output, daemon=True)
+        stopped = None
+        eof = False
+        reader.start()
+        reader_started = True
+        deadline = time.monotonic() + ENGINE_TIMEOUT_SEC
+        while True:
+            if protocol().cancelled(jobid):
+                stopped = 'cancelled'
+                break
+            if time.monotonic() >= deadline:
+                stopped = 'Engine timeout'
+                break
+            if eof and proc.poll() is not None:
+                break
+            try:
+                line = output.get(timeout=POLL_SEC)
+            except queue.Empty:
+                continue
+            if line is None:
+                eof = True  # EOF alone is not proof of process exit.
+                continue
+            if isinstance(line, Exception):
+                stopped = 'Engine output read failed'
+                break
             s = line.rstrip('\r\n')
             lines.append(s)
-            print(s)
             m = _re_diff.search(s)
             if m:
-                try:
-                    dif = int(m.group(1))
-                except:
-                    pass
+                dif = int(m.group(1))
             r = parse_speed(s)
             if r:
                 last_rate = r
-    except Exception as e:
-        proc.kill()
-        return {'ok': False, 'error': f'read error: {e}'}
     finally:
+        # Includes KeyboardInterrupt/parser failures. A failed kill/wait must
+        # halt the runner with its claim retained and no terminal receipt.
+        if proc.poll() is None:
+            proc.kill()
         proc.wait()
+        if reader_started:
+            reader.join()
+        proc.stdout.close()
+    if stopped or protocol().cancelled(jobid):
+        return {'ok': False, 'error': stopped or 'cancelled'}
+    if proc.returncode != 0:
+        return {'ok': False, 'error': 'Engine exited unsuccessfully'}
     elapsed = now_ts() - start
     res = parse_result(lines)
     if not res.get('address') or not res.get('priv'):
@@ -180,15 +228,23 @@ def run_job(job: dict) -> dict:
             bad = next((x for x in lines if 'Invalid character' in x), '')
             return {'ok': False, 'error': bad.strip() or 'Invalid character in prefix'}
         return {'ok': False, 'error': 'No result captured'}
+    if coin == 'ETH':
+        try:
+            res['address'] = validate_eth_output(res['address'], pattern)
+        except ValueError:
+            return {'ok': False, 'error': 'ETH checksum or exact-prefix integrity failure'}
     hist = {'ts': now_iso(), 'jobid': jobid, 'coin': coin, 'pattern': pattern, 'device': device, 'difficulty': dif, 'rate_last': last_rate, 'eta50_guess': human_time(eta50(dif or 0, last_rate or 0.0)) if dif and last_rate else '—', 'elapsed_sec': round(elapsed, 3), 'address': res['address'], 'priv': res['priv'], 'ok': True}
     write_history(hist)
     return {'ok': True, 'elapsed': elapsed, 'difficulty': dif, 'rate_last': last_rate, 'address': res['address'], 'priv': res['priv'], 'out_dir': None, 'zip': None, 'zip_backend': 'in-bot'}
 
 def cmd_add(args):
+    ok, reason = valid_pattern(args.coin.upper(), args.pattern)
+    if not ok or args.insensitive:
+        raise ValueError(reason or 'Only exact-case patterns are supported')
     jobid = uuid.uuid4().hex[:10]
     job = {'id': jobid, 'coin': args.coin.upper(), 'pattern': args.pattern, 'device': args.device, 'case_insensitive': args.insensitive, 'note': args.note or ''}
     p = job_path(jobid)
-    save_json(p, job)
+    protocol().publish(job)
     print(f'Added job {jobid}: {p}')
 
 def cmd_list(_args):
@@ -201,13 +257,8 @@ def cmd_list(_args):
         print(f"{p.stem}: {j['coin']} {j['pattern']} dev={j.get('device', 0)} {('-i' if j.get('case_insensitive') else '')}")
 
 def cmd_cancel(args):
-    p = job_path(args.jobid)
-    if p.exists():
-        target = done_path(args.jobid).with_suffix('.cancelled.json')
-        shutil.move(str(p), str(target))
-        print(f'Cancelled and moved to {target}')
-    else:
-        print('No such job in queue.')
+    protocol().cancel(args.jobid)
+    print('Cancellation requested; wait for terminal receipt before releasing ownership.')
 
 def cmd_run(args):
     print(f'[{now_iso()}] Queue runner started. Bin: {OCL_BIN}')
@@ -225,27 +276,25 @@ def cmd_run(args):
         p = jobs[0]
         job = load_json(p)
         jid = job['id']
-        try:
-            res = run_job(job)
-            if res.get('ok'):
-                print(f"[{now_iso()}] ✅ DONE {jid} | addr={res.get('address')} | elapsed={res.get('elapsed'):.2f}s")
-            else:
-                print(f"[{now_iso()}] ❌ FAIL {jid} | {res.get('error')}")
-                write_history({'ts': now_iso(), 'jobid': jid, 'ok': False, 'error': res.get('error'), 'pattern': job.get('pattern'), 'coin': job.get('coin')})
-        except KeyboardInterrupt:
-            print('\n[!] Interrupted by user.')
-            break
-        except Exception as e:
-            print(f'[ERR] Job {jid} crashed: {e}')
-            write_history({'ts': now_iso(), 'jobid': jid, 'ok': False, 'error': str(e), 'pattern': job.get('pattern'), 'coin': job.get('coin')})
-        finally:
-            try:
-                shutil.move(str(p), str(done_path(jid)))
-            except Exception:
-                try:
-                    p.unlink(missing_ok=True)
-                except Exception:
-                    pass
+        if p != job_path(jid):
+            raise ValueError('Job identity mismatch')
+        if protocol().terminal(jid):
+            # Recover a crash between acknowledged stop and archival.
+            os.replace(p, done_path(jid))
+            continue
+        if not protocol().claim(jid):
+            # Never steal a claim, including after an owner crash.
+            time.sleep(0.8)
+            continue
+        res = run_job(job)
+        cancelled = protocol().cancelled(jid) or res.get('error') == 'cancelled'
+        status = 'cancelled' if cancelled else ('ok' if res.get('ok') else 'failed')
+        if not res.get('ok'):
+            write_history({'ts': now_iso(), 'jobid': jid, 'ok': False,
+                           'error': res.get('error'), 'coin': job.get('coin')})
+        # History alone is not a stop acknowledgement. Only this receipt is.
+        protocol().finish(jid, status)
+        os.replace(p, done_path(jid))
         if args.exit_when_empty and (not list_jobs()):
             print('Queue empty. Exit.')
             return

@@ -40,3 +40,7 @@ This directory has a separate Git root; the parent history is not imported. Befo
 ## Not verified
 
 End-to-end Telegram → queue → generation → key/address verification → delivery; application imports; execution of external EXE files; dependency reproducibility; cryptographic security; and operation of all advertised coins. EXE files and third-party packages are not supplied. Production, OpenClaw, and system configuration were not changed; there were no generation jobs, rentals, payments, or restarts.
+
+## Explicit prefix confirmation
+
+See [offline prefix UX evidence and deployment blockers](prefix-confirmation.md). This branch adds mocked tests, not production verification.

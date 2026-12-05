@@ -14,7 +14,10 @@ ALLOWLIST = {
     'docs/architecture.md', 'docs/setup.md', 'docs/roadmap.md',
     'docs/third-party.md', 'docs/publication.md', 'docs/verification.md',
     'docs/source-integrity.json', 'docs/dependency-evidence.json',
-    'docs/key-security-plan.md',
+    'docs/key-security-plan.md', 'docs/prefix-confirmation.md',
+    'prefix_policy.py', 'prefix_confirmation.py', 'queue_protocol.py',
+    'tests/test_queue_lifecycle.py', 'docs/queue-lifecycle.md',
+    'tests/test_prefix_policy.py', 'tests/test_confirmation_flow.py', 'tests/test_runner_gate.py',
 }
 files = set()
 for p in ROOT.rglob('*'):
@@ -59,7 +62,7 @@ for rel in sorted(files):
             if name == 'long-hex' and rel in {'docs/source-integrity.json', 'docs/dependency-evidence.json'} and hit.group() in digests:
                 continue
             # These are literal ordered Base58 character sets, not addresses/keys.
-            if name == 'wallet-or-wif' and rel in {'kastoma_vanity_wrapper.py', 'tests/publication_checks.py'} and hit.group() in {
+            if name == 'wallet-or-wif' and rel in {'kastoma_vanity_wrapper.py', 'prefix_policy.py', 'tests/publication_checks.py'} and hit.group() in {
                 '123456789ABCDEFGHJKLMNPQRSUVYZabdefghijkmnpqrstvwz',
                 '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz',
             }:
